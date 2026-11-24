@@ -1,6 +1,8 @@
 # 3D vision and spatial mapping
 
-> Status: design; implemented in Phase 4.
+> Status: Phase 4 (v0.5.0) implements single-camera floor positions through the homography, fusion of the same
+> Re-ID identity across cameras (mean of positions), trails, a density grid (`cv/spatial/floor.py`) and the
+> 3D Spatial View (Three.js). Multi-view triangulation remains design only.
 
 ## Coordinate chain
 

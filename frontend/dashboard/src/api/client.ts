@@ -1,4 +1,4 @@
-import type { Alerts, Camera, CameraCreate, ComponentStatus, GpuResponse, HardwareResponse, Reid, HealthResponse, Occupancy, Zone, ZoneIn } from './types'
+import type { Alerts, Camera, CameraCreate, ComponentStatus, CalibrationOut, GpuResponse, HardwareResponse, Pt, Reid, Spatial, HealthResponse, Occupancy, Zone, ZoneIn } from './types'
 
 const BASE = import.meta.env.VITE_API_BASE_URL ?? ''
 
@@ -38,12 +38,18 @@ async function send<T>(method: 'POST' | 'PUT' | 'DELETE', path: string, body?: u
   return (res.status === 204 ? undefined : await res.json()) as T
 }
 
+export const cameraSnapshotUrl = (id: string) => `${BASE}/api/v1/cameras/${id}/snapshot`
 export const cameraStreamUrl = (id: string) => `${BASE}/api/v1/cameras/${id}/stream`
 
 export const api = {
   health: (s?: AbortSignal) => getJson<HealthResponse>('/health', s),
   systemStatus: (s?: AbortSignal) => getJson<ComponentStatus[]>('/api/v1/system/status', s),
   hardware: (s?: AbortSignal) => getJson<HardwareResponse>('/api/v1/system/hardware', s),
+  spatial: (s?: AbortSignal) => getJson<Spatial>('/api/v1/spatial', s),
+  calibrations: (s?: AbortSignal) => getJson<CalibrationOut[]>('/api/v1/calibration', s),
+  saveCalibration: (cameraId: string, image_points: Pt[], floor_points: Pt[]) =>
+    send<CalibrationOut>('PUT', `/api/v1/calibration/${cameraId}`, { image_points, floor_points }),
+  deleteCalibration: (cameraId: string) => send<void>('DELETE', `/api/v1/calibration/${cameraId}`),
   reid: (s?: AbortSignal) => getJson<Reid>('/api/v1/reid', s),
   gpu: (s?: AbortSignal) => getJson<GpuResponse>('/api/v1/system/gpu', s),
   cameras: (s?: AbortSignal) => getJson<Camera[]>('/api/v1/cameras', s),

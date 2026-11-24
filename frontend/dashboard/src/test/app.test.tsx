@@ -50,9 +50,15 @@ describe('dashboard shell', () => {
   })
 
   it('explains planned sections instead of showing fake data', () => {
+    renderAt('/incidents')
+    expect(screen.getByRole('heading', { level: 1, name: 'Incidents' })).toBeInTheDocument()
+    expect(screen.getByText('Not connected yet')).toBeInTheDocument()
+  })
+
+  it('3D Spatial View explains when the browser cannot draw 3D', () => {
     renderAt('/spatial')
     expect(screen.getByRole('heading', { level: 1, name: '3D Spatial View' })).toBeInTheDocument()
-    expect(screen.getByText('Not connected yet')).toBeInTheDocument()
+    expect(screen.getByText(/cannot draw 3D/)).toBeInTheDocument()
   })
 
   it('shows Re-ID as not running rather than inventing identities', async () => {

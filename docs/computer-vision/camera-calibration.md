@@ -1,6 +1,8 @@
 # Camera calibration
 
-> Status: design; implemented in Phase 4.
+> Status: Phase 4 (v0.5.0) implements the ground-plane homography below (`cv/calibration/homography.py`):
+> four or more clicked point pairs, image to floor, with the mean error reported. Intrinsics, distortion and
+> extrinsics remain design only.
 
 ## Intrinsics
 

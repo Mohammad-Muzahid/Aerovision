@@ -41,3 +41,6 @@ export const PLANNED_CAMERAS: PlannedCamera[] = [
   { id: 'CAM-07', zone: 'pier-b', x: 745, y: 105, heading: 0 },
   { id: 'CAM-08', zone: 'reclaim', x: 685, y: 405, heading: 270 },
 ]
+
+/** Map units per metre: the backend's floor is 200 m x 104 m, the map 1000 x 520 units. */
+export const UNITS_PER_METRE = 5

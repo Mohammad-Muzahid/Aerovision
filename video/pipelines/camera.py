@@ -47,6 +47,19 @@ class ReidSink(Protocol):
     def forget_camera(self, camera_id: str) -> None: ...
 
 
+class FloorSink(Protocol):
+    """Where calibrated cameras send people for floor positions (``cv.spatial.floor.FloorMap``)."""
+
+    def update(
+        self,
+        camera_id: str,
+        detections: list[Detection],
+        size: tuple[int, int],
+        labels: dict[int, str],
+        now: float,
+    ) -> None: ...
+
+
 class CameraState(StrEnum):
     STARTING = "starting"  # loading the model / first connection attempt
     LIVE = "live"
@@ -132,7 +145,9 @@ class CameraPipeline:
         max_backoff_seconds: float = 10.0,
         zones: ZoneAnalyzer | None = None,
         reid: ReidSink | None = None,
+        floor: FloorSink | None = None,
     ) -> None:
+        self._floor = floor
         self.zones = zones or ZoneAnalyzer()
         self._reid = reid
         self.camera_id = camera_id
@@ -337,6 +352,8 @@ class CameraPipeline:
         if self._reid is not None:
             self._reid.submit(self.camera_id, frame, detections, now)
             labels = self._reid.labels(self.camera_id)
+        if self._floor is not None:
+            self._floor.update(self.camera_id, detections, size, labels, now)
         t0 = time.perf_counter()
         drawn = draw_zones(annotate(frame, detections, trails, labels), self.zones.overlay())
         t1 = time.perf_counter()

@@ -5,6 +5,17 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.5.0] — 2026-11-24 — Phase 4: Calibration and 3D Spatial View
+
+### Added
+- Ground-plane calibration per camera: click 4+ matching points on the camera's still image and on the terminal
+  map; the API fits an image-to-floor homography and reports its mean error (`PUT/GET/DELETE /api/v1/calibration`).
+  Stored in `data/calibration.json` (owner-only).
+- Live floor positions (metres) of people seen by calibrated cameras, one dot per Re-ID identity across cameras,
+  15 s trails and a 4 m density grid over 5 minutes (`GET /api/v1/spatial`).
+- 3D Spatial View page (Three.js via @react-three/fiber): the simulated terminal, camera coverage, people,
+  trails and density; 3D and top views. The Command Centre map shows the same live data in 2D.
+
 ## [0.4.0] — 2026-11-24 — Phase 3: Cross-camera Re-ID
 
 ### Added

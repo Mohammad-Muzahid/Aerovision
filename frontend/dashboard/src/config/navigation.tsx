@@ -39,7 +39,7 @@ export const NAVIGATION: NavSection[] = [
   { path: '/cameras', label: 'Live Cameras', icon: VideocamOutlined, group: 'Vision', phase: 'Live now',
     purpose: 'Is every camera streaming, and what does it see?',
     shows: ['Multi-camera wall', 'Per-camera FPS, latency and detections', 'Stream health'] },
-  { path: '/spatial', label: '3D Spatial View', icon: ThreeDRotationOutlined, group: 'Vision', phase: 'Phase 4',
+  { path: '/spatial', label: '3D Spatial View', icon: ThreeDRotationOutlined, group: 'Vision', phase: 'Live now',
     purpose: 'Where are people and cameras in the terminal, in real-world coordinates?',
     shows: ['Interactive 3D terminal', 'Camera frustums', 'Positions, paths and density'] },
   { path: '/vision', label: 'Computer Vision', icon: ViewInArOutlined, group: 'Vision', phase: 'Live now',

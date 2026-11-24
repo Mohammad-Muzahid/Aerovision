@@ -1,6 +1,7 @@
 import Box from '@mui/material/Box'
 import Typography from '@mui/material/Typography'
-import { PLANNED_CAMERAS, ZONES, type ZoneKind } from '../config/terminal'
+import type { Spatial } from '../api/types'
+import { PLANNED_CAMERAS, UNITS_PER_METRE as U, ZONES, type ZoneKind } from '../config/terminal'
 import { tokens } from '../theme/tokens'
 
 const ZONE_TINT: Record<ZoneKind, string> = {
@@ -11,11 +12,14 @@ const ZONE_TINT: Record<ZoneKind, string> = {
   arrivals: 'rgba(148, 163, 184, 0.04)',
 }
 
+const poly = (pts: [number, number][]) => pts.map(([x, y]) => `${(x * U).toFixed(1)},${(y * U).toFixed(1)}`).join(' ')
+
 /**
- * Plan view of the simulated terminal: zones and the planned camera positions. Density, congestion and
- * alerts are drawn on top once the pipeline produces them (Phase 2); until then cameras show as not connected.
+ * Plan view of the simulated terminal: zones, planned camera positions, and, from calibrated cameras, what each
+ * real camera covers, live people positions (with short trails) and where people spent time (density).
  */
-export function TerminalMap() {
+export function TerminalMap({ live, cameraName }: { live?: Spatial | null; cameraName?: (id: string) => string }) {
+  const maxDensity = Math.max(1, ...(live?.density.map((d) => d.person_seconds) ?? [1]))
   return (
     <Box sx={{ position: 'relative' }}>
       <Box component="svg" viewBox="0 0 1000 520" role="img" aria-label="Terminal map with zones and planned camera positions"
@@ -40,9 +44,29 @@ export function TerminalMap() {
             ))}
           </g>
         ))}
+        {live?.density.map((d) => (
+          <rect key={`${d.col}-${d.row}`} x={d.col * live.cell * U} y={d.row * live.cell * U} width={live.cell * U}
+            height={live.cell * U} fill={tokens.status.warning} opacity={0.08 + 0.5 * (d.person_seconds / maxDensity)}>
+            <title>{`${Math.round(d.person_seconds)} person-seconds in the last ${Math.round(live.window_seconds / 60)} min`}</title>
+          </rect>
+        ))}
+        {live?.cameras.map((c) => c.coverage.length > 2 && (
+          <polygon key={c.camera_id} points={poly(c.coverage)} fill={tokens.accentSoft} stroke={tokens.accent}
+            strokeOpacity={0.5} strokeDasharray="4 4">
+            <title>{`${cameraName?.(c.camera_id) ?? c.camera_id} · calibrated, mean error ${c.error_m} m`}</title>
+          </polygon>
+        ))}
+        {live?.people.map((p) => (
+          <g key={p.id}>
+            {p.trail.length > 1 && <polyline points={poly(p.trail)} fill="none" stroke={tokens.accent} strokeOpacity={0.45} strokeWidth="2" />}
+            <circle cx={p.x * U} cy={p.y * U} r="6" fill={tokens.accent} stroke={tokens.surface} strokeWidth="2">
+              <title>{`${p.id} · seen by ${p.cameras.map((c) => cameraName?.(c) ?? c).join(', ')}`}</title>
+            </circle>
+          </g>
+        ))}
         {PLANNED_CAMERAS.map((c) => (
           <g key={c.id} transform={`translate(${c.x} ${c.y})`}>
-            <title>{`${c.id} · not connected (cameras connect in Phase 2)`}</title>
+            <title>{`${c.id} · planned position (simulated terminal)`}</title>
             {/* field-of-view wedge */}
             <path d="M0 0L34 -14A36 36 0 0 1 34 14Z" transform={`rotate(${c.heading})`} fill="rgba(148,163,184,0.08)" />
             <circle r="7" fill={tokens.surfaceRaised} stroke={tokens.status.idle} strokeWidth="1.5" />
@@ -53,10 +77,10 @@ export function TerminalMap() {
       </Box>
       <Box sx={{ display: 'flex', gap: 2.5, flexWrap: 'wrap', px: 2, py: 1.25, borderTop: 1, borderColor: 'divider' }}>
         {[
-          { c: tokens.status.idle, t: 'Camera · not connected' },
-          { c: tokens.status.healthy, t: 'Camera · streaming' },
-          { c: tokens.status.warning, t: 'Elevated density' },
-          { c: tokens.status.critical, t: 'Alert' },
+          { c: tokens.status.idle, t: 'Planned camera position' },
+          { c: tokens.accentSoft, t: 'Calibrated camera coverage' },
+          { c: tokens.accent, t: 'Person, live' },
+          { c: tokens.status.warning, t: 'Time spent (last 5 min)' },
         ].map((l) => (
           <Box key={l.t} sx={{ display: 'flex', alignItems: 'center', gap: 0.75 }}>
             <Box sx={{ width: 8, height: 8, borderRadius: '50%', bgcolor: l.c }} />

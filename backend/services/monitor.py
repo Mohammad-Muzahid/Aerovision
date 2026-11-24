@@ -104,9 +104,12 @@ class Monitor:
         with self._lock:
             return list(self._samples)
 
-    def tick(self, now: float | None = None) -> None:
+    def tick(self, now: float | None = None) -> None:  # noqa: PLR0912
         """One evaluation. Public so tests can drive time."""
         now = time.monotonic() if now is None else now
+        floor = getattr(self._cameras, "floor", None)
+        if floor is not None:
+            floor.snapshot(now)  # samples the floor density grid once a second
         wanted: dict[str, Alert] = {}
         for record, pipeline in self._cameras.list():
             stats = pipeline.stats() if pipeline else None

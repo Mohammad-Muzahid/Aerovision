@@ -56,6 +56,7 @@ class Settings(BaseSettings):
     # Cameras added from the dashboard are remembered in this file (git-ignored: URLs can hold passwords)
     camera_store: str = "data/cameras.json"
     zone_store: str = ""  # empty = zones.json next to the camera store
+    calibration_store: str = ""  # empty = calibration.json next to the camera store
     max_cameras: int = Field(default=4, ge=1, le=16)
     frame_max_width: int = Field(default=1280, ge=320, le=3840)  # larger frames are scaled down first
     autostart_cameras: bool = True  # reopen saved cameras when the API starts

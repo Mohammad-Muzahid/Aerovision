@@ -12,7 +12,6 @@ import { HardwareSummary } from '../components/HardwareSummary'
 import { KpiCard } from '../components/KpiCard'
 import { PageHeader } from '../components/PageHeader'
 import { Panel } from '../components/Panel'
-import { PhaseBadge } from '../components/PhaseBadge'
 import { TerminalMap } from '../components/TerminalMap'
 import { PLANNED_CAMERAS } from '../config/terminal'
 import { liveTotals, useCameras } from '../hooks/useCameras'
@@ -29,6 +28,7 @@ export function CommandCentre() {
   const { active, recent } = useAlerts()
   const gpu = usePolling((s) => api.gpu(s), 2000)
   const reid = usePolling((s) => api.reid(s), 3000)
+  const spatial = usePolling((s) => api.spatial(s), 1000)
   const unique = reid.data?.state === 'running' ? reid.data.active_people : null
   return (
     <>
@@ -60,9 +60,10 @@ export function CommandCentre() {
             : gpu.error ?? (gpu.data ? 'Not readable on this machine' : 'Reading…')} />
       </Box>
       <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 2fr) minmax(320px, 1fr)' } }}>
-        <Panel title="Terminal overview" subtitle="Planned layout of the simulated terminal · placing real cameras on it needs calibration (Phase 4)"
-          action={<PhaseBadge phase="Phase 4" />} flush>
-          <TerminalMap />
+        <Panel title="Terminal overview"
+          subtitle={spatial.data?.cameras.length ? `Live positions from ${spatial.data.cameras.length} calibrated camera(s) · ${spatial.data.people.length} people on the floor`
+            : 'Simulated terminal · calibrate a camera in 3D Spatial View to place people on it'} flush>
+          <TerminalMap live={spatial.data} cameraName={(id) => cameras.find((c) => c.id === id)?.name ?? id} />
         </Panel>
         <Box sx={{ display: 'grid', gap: 2, gridTemplateRows: 'auto 1fr', minWidth: 0 }}>
           <Panel title="Platform status" subtitle="Live from the API">

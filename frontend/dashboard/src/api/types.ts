@@ -174,3 +174,23 @@ export interface Reid {
   handovers: Handover[]
   identities: Identity[]
 }
+
+export type Pt = [number, number]
+
+export interface CalibrationOut {
+  camera_id: string
+  image_points: Pt[]
+  floor_points: Pt[]
+  error_m: number
+  coverage: Pt[]
+}
+
+export interface Spatial {
+  width: number
+  height: number
+  cell: number
+  window_seconds: number
+  people: { id: string; x: number; y: number; cameras: string[]; trail: Pt[] }[]
+  cameras: { camera_id: string; error_m: number; coverage: Pt[] }[]
+  density: { col: number; row: number; person_seconds: number }[]
+}

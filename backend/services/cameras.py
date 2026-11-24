@@ -18,9 +18,12 @@ from pathlib import Path
 from backend.config.settings import Settings
 from backend.schemas.health import ComponentState, ComponentStatus
 from cv.analytics.zones import MIN_POINTS, Zone, ZoneAnalyzer, ZoneKind, ZoneStats
+from cv.calibration.homography import Calibration
+from cv.calibration.homography import solve as solve_calibration
 from cv.detection.yolo import Detector
 from cv.reid.registry import IdentityRegistry
 from cv.reid.service import Embedder, ReidService
+from cv.spatial.floor import FloorMap
 from video.pipelines.camera import CameraPipeline, CameraState
 from video.sources.base import SourceKind, SourceSpec, VideoSource
 
@@ -105,6 +108,10 @@ class CameraManager:
         detector_factory: DetectorFactory | None = None,
         embedder_factory: Callable[[], Embedder] | None = None,
     ) -> None:
+        self.floor = FloorMap()
+        self._calibration_store = self._settings_path(
+            settings.calibration_store, settings, "calibration.json"
+        )
         self.reid: ReidService | None = None
         if settings.reid_enabled:
             self.reid = ReidService(
@@ -129,6 +136,7 @@ class CameraManager:
         if self.reid is not None:
             self.reid.start()
         self._load_zones()
+        self._load_calibrations()
         if not self._store.is_file():
             return
         try:
@@ -189,6 +197,9 @@ class CameraManager:
             self._zones = {k: z for k, z in self._zones.items() if z.camera_id != camera_id}
             self._analyzers.pop(camera_id, None)
             self._save_zones()
+            if self.floor.calibration(camera_id) is not None:
+                self.floor.remove_calibration(camera_id)
+                self._save_calibrations()
         if pipeline:
             pipeline.stop(wait=False)
         if self.reid is not None:
@@ -286,6 +297,55 @@ class CameraManager:
             self._push_zones(zone.camera_id)
 
     # ── internals (caller holds the lock) ───────────────────────────────────────────────────────────
+    # ── calibration (Phase 4) ────────────────────────────────────────────────────────────────────────
+    def save_calibration(
+        self,
+        camera_id: str,
+        image_points: builtins.list[tuple[float, float]],
+        floor_points: builtins.list[tuple[float, float]],
+    ) -> Calibration:
+        with self._lock:
+            self._get(camera_id)
+            cal = solve_calibration(camera_id, image_points, floor_points)
+            self.floor.set_calibration(cal)
+            self._save_calibrations()
+            return cal
+
+    def delete_calibration(self, camera_id: str) -> None:
+        with self._lock:
+            if self.floor.calibration(camera_id) is None:
+                raise CameraNotFoundError(camera_id)
+            self.floor.remove_calibration(camera_id)
+            self._save_calibrations()
+
+    def _load_calibrations(self) -> None:
+        if not self._calibration_store.is_file():
+            return
+        try:
+            rows = json.loads(self._calibration_store.read_text())
+            for r in rows:
+                self.floor.set_calibration(
+                    Calibration(
+                        r["camera_id"],
+                        [tuple(p) for p in r["image_points"]],
+                        [tuple(p) for p in r["floor_points"]],
+                        r["homography"],
+                        r["error_m"],
+                    )
+                )
+        except (OSError, ValueError, TypeError, KeyError) as exc:
+            log.error(
+                "calibration store unreadable",
+                extra={"path": str(self._calibration_store), "error": str(exc)},
+            )
+
+    def _save_calibrations(self) -> None:
+        _write_json(self._calibration_store, [asdict(c) for c in self.floor.calibrations()])
+
+    @staticmethod
+    def _settings_path(value: str, settings: Settings, default_name: str) -> Path:
+        return Path(value) if value else Path(settings.camera_store).with_name(default_name)
+
     def _get(self, camera_id: str) -> CameraRecord:
         try:
             return self._records[camera_id]
@@ -303,6 +363,7 @@ class CameraManager:
             max_width=self._settings.frame_max_width,
             zones=self._analyzer(record.id),
             reid=self.reid,
+            floor=self.floor,
         )
         self._pipelines[record.id] = pipeline
         pipeline.start()

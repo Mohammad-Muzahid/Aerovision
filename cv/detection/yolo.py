@@ -1,7 +1,12 @@
 """Ultralytics YOLO detection with ByteTrack tracking.
 
 One ``YoloTracker`` per camera: the tracker keeps per-camera state (track IDs, motion), so cameras must
-not share an instance. The weights are loaded once per instance (YOLO26n is about 5 MB).
+not share an instance. The weights are loaded once per instance (YOLO26s is about 20 MB).
+
+Luggage is small and often half hidden by its owner, so it scores lower than people. Each class therefore has
+its own confidence threshold: the model runs at the lowest one and stricter classes are filtered afterwards.
+The tracker config (``bytetrack_airport.yaml``) lets a track start at that lower score too; with
+Ultralytics' default of 0.25 most bags would never get a track and would be dropped by ``track()``.
 
 Licence: Ultralytics YOLO is AGPL-3.0, which is why this project is AGPL-3.0 too.
 """
@@ -19,6 +24,8 @@ from video.sources.base import Frame
 # PyTorch's MPS backend is not safe to drive from several threads at once, so inference from all cameras
 # is serialised through this lock. Cameras still run in parallel for capture, drawing and encoding.
 _INFERENCE_LOCK = threading.Lock()
+
+AIRPORT_TRACKER = str(Path(__file__).resolve().parent.parent / "tracking" / "bytetrack_airport.yaml")
 
 
 class Detector(Protocol):
@@ -39,15 +46,18 @@ class YoloTracker:
         device: str,
         classes: dict[int, str] | None = None,
         confidence: float = 0.35,
-        image_size: int = 640,
-        tracker: str = "bytetrack.yaml",
+        image_size: int = 960,
+        tracker: str = AIRPORT_TRACKER,
+        class_confidence: dict[int, float] | None = None,
     ) -> None:
         from ultralytics import YOLO  # type: ignore[attr-defined]  # noqa: PLC0415
 
         self._model: Any = YOLO(str(weights))
         self._device = device
         self._classes = classes or AIRPORT_CLASSES
-        self._confidence = confidence
+        # per-class thresholds; classes not listed use ``confidence``
+        self._thresholds = {c: (class_confidence or {}).get(c, confidence) for c in self._classes}
+        self._confidence = min(self._thresholds.values())
         self._image_size = image_size
         self._tracker = tracker
 
@@ -96,12 +106,16 @@ class YoloTracker:
         conf = boxes.conf.cpu().tolist()
         ids = boxes.id.int().cpu().tolist() if boxes.id is not None else [None] * len(xyxy)
         return [
-            Detection(
-                class_id=c,
-                label=self._classes.get(c, str(c)),
-                confidence=round(p, 3),
-                box=(b[0], b[1], b[2], b[3]),
-                track_id=t,
+            d
+            for d in (
+                Detection(
+                    class_id=c,
+                    label=self._classes.get(c, str(c)),
+                    confidence=round(p, 3),
+                    box=(b[0], b[1], b[2], b[3]),
+                    track_id=t,
+                )
+                for b, c, p, t in zip(xyxy, cls, conf, ids, strict=True)
             )
-            for b, c, p, t in zip(xyxy, cls, conf, ids, strict=True)
+            if d.confidence >= self._thresholds.get(d.class_id, self._confidence)
         ]

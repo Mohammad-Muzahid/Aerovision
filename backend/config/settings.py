@@ -42,9 +42,10 @@ class Settings(BaseSettings):
     inference_backend: InferenceBackendName = InferenceBackendName.AUTO
 
     # Detection and tracking (Phase 1). Ultralytics YOLO, AGPL-3.0. The weights are downloaded on first use.
-    model_weights: str = "models/detection/yolo26n.pt"
+    model_weights: str = "models/detection/yolo26s.pt"
     detection_confidence: float = Field(default=0.35, ge=0.05, le=0.95)
-    detection_image_size: int = Field(default=640, ge=320, le=1280)
+    detection_image_size: int = Field(default=960, ge=320, le=1280)
+    luggage_confidence: float = Field(default=0.2, ge=0.05, le=0.95)  # backpack, handbag, suitcase
 
     # Cameras added from the dashboard are remembered in this file (git-ignored: URLs can hold passwords)
     camera_store: str = "data/cameras.json"

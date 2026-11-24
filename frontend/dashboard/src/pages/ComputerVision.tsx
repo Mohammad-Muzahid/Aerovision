@@ -87,7 +87,7 @@ export function ComputerVision() {
         )} />
       {camera && (
         <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 2fr) minmax(320px, 1fr)' } }}>
-          <Panel title={camera.name} subtitle="YOLO26n detection · ByteTrack tracking · boxes, anonymous track IDs and trails" flush>
+          <Panel title={camera.name} subtitle="YOLO26 detection · ByteTrack tracking · boxes, anonymous track IDs and trails" flush>
             <Box sx={{ position: 'relative' }}>
               <CameraView camera={camera} rounded={false} />
               {drawing && stats?.resolution && (

@@ -1,0 +1,10 @@
+# ByteTrack tuned for airport scenes. Same algorithm as Ultralytics' bytetrack.yaml; only the thresholds differ.
+# Luggage is small and partly hidden, so it is detected at lower scores than people. A track may start at 0.2
+# (default 0.25) so bags are kept; the detector's per-class thresholds still drop weak people.
+tracker_type: bytetrack
+track_high_thresh: 0.2 # first-stage match threshold (default 0.25)
+track_low_thresh: 0.1 # second-stage threshold for low-score matches
+new_track_thresh: 0.2 # start a new track at this score (default 0.25)
+track_buffer: 45 # frames a lost track is kept (default 30); fewer new IDs after a short occlusion
+match_thresh: 0.8
+fuse_score: True

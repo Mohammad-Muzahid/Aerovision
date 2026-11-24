@@ -20,12 +20,13 @@ export function zoneTotals(zones: Zone[]) {
   const live = zones.filter((z) => z.stats)
   if (live.length === 0) return null
   const withCap = live.filter((z) => z.capacity)
+  // with capacities, busiest means fullest; without any, it means the most people
   const busiest = withCap.length
     ? withCap.reduce((a, b) => (b.stats!.occupancy / b.capacity! > a.stats!.occupancy / a.capacity! ? b : a))
-    : null
+    : live.reduce((a, b) => (b.stats!.occupancy > a.stats!.occupancy ? b : a))
   return {
     busiest,
-    busiestPct: busiest ? Math.round((100 * busiest.stats!.occupancy) / busiest.capacity!) : null,
+    busiestPct: busiest.capacity ? Math.round((100 * busiest.stats!.occupancy) / busiest.capacity) : null,
     over: live.filter((z) => z.stats!.level === 'over').length,
     withCapacity: withCap.length,
   }

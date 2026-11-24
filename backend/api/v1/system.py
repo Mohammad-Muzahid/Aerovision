@@ -3,9 +3,10 @@
 from fastapi import APIRouter, Depends, Request
 
 from backend.config.settings import Settings, get_settings
-from backend.schemas.health import ComponentStatus, HardwareResponse
+from backend.schemas.health import ComponentStatus, GpuResponse, HardwareResponse
 from backend.services.status import component_statuses
 from inference.base.device import detect_devices
+from inference.base.gpu import read_gpu
 
 router = APIRouter(prefix="/system", tags=["system"])
 
@@ -28,4 +29,18 @@ def hardware(settings: Settings = Depends(get_settings)) -> HardwareResponse:  #
         cuda_devices=report.cuda_devices,
         selected_backend=settings.inference_backend.value,
         best_device=report.best_device,
+    )
+
+
+@router.get("/gpu", response_model=GpuResponse)
+def gpu() -> GpuResponse:
+    """Whole-GPU utilisation right now, read from the OS. ``available`` is false when it cannot be read."""
+    reading = read_gpu()
+    if reading is None:
+        return GpuResponse(available=False)
+    return GpuResponse(
+        available=True,
+        utilisation_pct=reading.utilisation_pct,
+        memory_in_use_bytes=reading.memory_in_use_bytes,
+        source=reading.source,
     )

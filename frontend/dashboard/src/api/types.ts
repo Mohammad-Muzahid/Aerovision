@@ -130,3 +130,10 @@ export interface Occupancy {
   zones: Zone[]
   samples: ({ at: string } & Record<string, number | null | string>)[]
 }
+
+export interface GpuResponse {
+  available: boolean
+  utilisation_pct: number | null
+  memory_in_use_bytes: number | null
+  source: 'macos-ioreg' | 'nvidia-smi' | null
+}

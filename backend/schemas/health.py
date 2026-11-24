@@ -40,3 +40,10 @@ class HardwareResponse(BaseModel):
     cuda_devices: list[str]
     selected_backend: str
     best_device: str
+
+
+class GpuResponse(BaseModel):
+    available: bool
+    utilisation_pct: float | None = None
+    memory_in_use_bytes: int | None = None
+    source: str | None = None

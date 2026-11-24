@@ -66,6 +66,7 @@ def default_source_factory(spec: SourceSpec) -> VideoSource:
 
 def yolo_detector_factory(settings: Settings) -> DetectorFactory:
     def make() -> Detector:
+        from cv.detection.types import LUGGAGE_CLASSES  # noqa: PLC0415
         from cv.detection.yolo import YoloTracker  # noqa: PLC0415  needs Ultralytics (cv extra)
         from inference.base.device import resolve_torch_device  # noqa: PLC0415
 
@@ -75,6 +76,7 @@ def yolo_detector_factory(settings: Settings) -> DetectorFactory:
             device=device,
             confidence=settings.detection_confidence,
             image_size=settings.detection_image_size,
+            class_confidence={c: settings.luggage_confidence for c in LUGGAGE_CLASSES},
         )
 
     return make

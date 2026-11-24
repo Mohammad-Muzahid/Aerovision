@@ -7,6 +7,7 @@ from dataclasses import dataclass, field
 # COCO classes relevant to a terminal. COCO has no "trolley" class; luggage carts come with a custom
 # model later. Keys are COCO class ids as used by the pretrained YOLO weights.
 AIRPORT_CLASSES: dict[int, str] = {0: "person", 24: "backpack", 26: "handbag", 28: "suitcase"}
+LUGGAGE_CLASSES: frozenset[int] = frozenset({24, 26, 28})
 
 
 @dataclass(frozen=True)

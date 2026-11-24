@@ -5,6 +5,23 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.1] — 2026-11-24 — Better luggage detection, live KPI tiles
+
+### Changed
+- Default detector is YOLO26s at 960 px input (was YOLO26n at 640). Measured on this Mac (MPS), on COCO128 for
+  the four airport classes (a small sample of training images, so a comparison only, not an accuracy claim):
+  handbag recall 0.00 → 0.42, backpack 0.33 → 0.50, person 0.67 → 0.83. Detect + track time per 1280×720 frame:
+  median 13.9 ms → 18.4 ms.
+- Luggage has its own confidence threshold (`AEROVISION_LUGGAGE_CONFIDENCE`, default 0.2; people stay at 0.35),
+  and a tuned ByteTrack config (`cv/tracking/bytetrack_airport.yaml`) lets a track start at 0.2, so weaker bag
+  detections are no longer dropped by the tracker.
+- Command Centre: Busiest zone falls back to the zone with most people when no capacity is set; "Active
+  incidents" becomes "Active alerts" and counts open alerts; the empty hints say what to do.
+
+### Added
+- `GET /api/v1/system/gpu`: whole-GPU utilisation and memory read from the OS (`ioreg` on macOS, `nvidia-smi`
+  on NVIDIA), shown on the Command Centre GPU tile. Never estimated: unavailable shows a dash.
+
 ## [0.3.0] — 2026-11-24 — Phase 2: Zones, occupancy and alerts
 
 ### Added

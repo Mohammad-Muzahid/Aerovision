@@ -130,6 +130,7 @@ class CameraPipeline:
         self._new_frame = threading.Condition()
         self._lock = threading.Lock()
         self._threads: list[threading.Thread] = []
+        self._stopping: list[threading.Thread] = []
         self._source: VideoSource | None = None
 
         self._frame: Frame | None = None
@@ -155,6 +156,13 @@ class CameraPipeline:
         if self._threads:
             return
         self._stop.clear()
+        with self._lock:  # a restarted camera starts from zero, not from its previous run's numbers
+            self._capture_rate, self._process_rate = _Rate(), _Rate()
+            self._stages, self._dropped, self._processed = {}, 0, 0
+            self._detections, self._jpeg, self._resolution = [], None, None
+            self._history.clear()
+        with self._new_frame:
+            self._frame = None
         self._set_state(CameraState.STARTING)
         self._started_at = time.monotonic()
         self._threads = [
@@ -164,18 +172,29 @@ class CameraPipeline:
         for t in self._threads:
             t.start()
 
-    def stop(self, timeout: float = 5.0) -> None:
+    def stop(self, wait: bool = True, timeout: float = 5.0) -> None:
+        """Asks both threads to finish. The capture thread closes its own source: releasing a camera from
+        another thread while it is inside ``read()`` can freeze AVFoundation and FFmpeg.
+
+        ``wait=False`` returns at once (used by the API, so switching a camera off never blocks a request);
+        the threads end within one frame, or within the stream read timeout for an unresponsive phone."""
         self._stop.set()
-        source = self._source
-        if source is not None:
-            source.close()
         with self._new_frame:
             self._new_frame.notify_all()
-        for t in self._threads:
-            t.join(timeout)
-        self._threads = []
+        threads, self._threads = self._threads, []
         self._set_state(CameraState.STOPPED)
         self._started_at = None
+        if wait:
+            self.join(threads, timeout)
+        else:
+            self._stopping = threads
+
+    def join(self, threads: list[threading.Thread] | None = None, timeout: float = 5.0) -> bool:
+        """Waits for the threads of a stopped pipeline. True when they have all finished."""
+        deadline = time.monotonic() + timeout
+        for t in threads if threads is not None else self._stopping:
+            t.join(max(0.0, deadline - time.monotonic()))
+        return not any(t.is_alive() for t in (threads if threads is not None else self._stopping))
 
     @property
     def running(self) -> bool:
@@ -238,7 +257,7 @@ class CameraPipeline:
                     self._new_frame.notify()
                 with self._lock:  # read() mostly waits for the camera, so its duration is not a cost
                     self._capture_rate.tick(now)
-            source.close()
+            source.close()  # always on this thread, after read() has returned
             self._source = None
             if not self._stop.is_set():
                 self._fail(

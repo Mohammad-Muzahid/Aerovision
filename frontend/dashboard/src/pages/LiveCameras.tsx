@@ -1,5 +1,6 @@
 import Box from '@mui/material/Box'
 import Button from '@mui/material/Button'
+import CircularProgress from '@mui/material/CircularProgress'
 import IconButton from '@mui/material/IconButton'
 import Paper from '@mui/material/Paper'
 import Tooltip from '@mui/material/Tooltip'
@@ -36,7 +37,18 @@ function Metric({ label, value }: { label: string; value: string }) {
 function CameraTile({ camera, onChanged }: { camera: Camera; onChanged: () => void }) {
   const navigate = useNavigate()
   const s = camera.stats
-  const act = (fn: () => Promise<unknown>) => () => void fn().finally(onChanged)
+  const [busy, setBusy] = useState(false)
+  const [failed, setFailed] = useState<string | null>(null)
+  const act = (fn: () => Promise<unknown>) => () => {
+    setBusy(true)
+    setFailed(null)
+    void fn()
+      .catch((e: unknown) => setFailed(e instanceof Error ? e.message : 'The request failed'))
+      .finally(() => {
+        setBusy(false)
+        onChanged()
+      })
+  }
   const remove = () => {
     if (window.confirm(`Remove “${camera.name}”? Its stream stops; nothing recorded is kept.`)) act(() => api.removeCamera(camera.id))()
   }
@@ -59,15 +71,21 @@ function CameraTile({ camera, onChanged }: { camera: Camera; onChanged: () => vo
           </IconButton>
         </Tooltip>
         <Tooltip title={camera.enabled ? 'Switch off' : 'Switch on'}>
-          <IconButton size="small" aria-label={camera.enabled ? 'Switch off' : 'Switch on'}
-            onClick={act(() => (camera.enabled ? api.stopCamera(camera.id) : api.startCamera(camera.id)))}>
-            {camera.enabled ? <PauseCircleOutlineOutlined fontSize="small" /> : <PlayCircleOutlineOutlined fontSize="small" />}
-          </IconButton>
+          <span>
+            <IconButton size="small" aria-label={camera.enabled ? 'Switch off' : 'Switch on'} disabled={busy}
+              onClick={act(() => (camera.enabled ? api.stopCamera(camera.id) : api.startCamera(camera.id)))}>
+              {busy ? <CircularProgress size={18} />
+                : camera.enabled ? <PauseCircleOutlineOutlined fontSize="small" /> : <PlayCircleOutlineOutlined fontSize="small" />}
+            </IconButton>
+          </span>
         </Tooltip>
         <Tooltip title="Remove">
-          <IconButton size="small" onClick={remove} aria-label="Remove camera"><DeleteOutlineOutlined fontSize="small" /></IconButton>
+          <span>
+            <IconButton size="small" onClick={remove} aria-label="Remove camera" disabled={busy}><DeleteOutlineOutlined fontSize="small" /></IconButton>
+          </span>
         </Tooltip>
       </Box>
+      {failed && <Typography variant="caption" color="error" sx={{ px: 2 }}>{failed}</Typography>}
       <Box sx={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 1.5, px: 2, py: 1.5 }}>
         <Metric label="People" value={live ? String(people) : '—'} />
         <Metric label="Luggage" value={live ? String(luggage) : '—'} />

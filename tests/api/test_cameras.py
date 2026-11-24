@@ -114,3 +114,20 @@ def test_a_corrupt_camera_store_starts_empty_instead_of_crashing(settings: Setti
     manager = CameraManager(settings, source_factory=FakeSource, detector_factory=FakeDetector)
     manager.load()
     assert manager.list() == []
+
+
+def test_switching_off_and_removing_answer_immediately_even_while_the_camera_is_stalled(settings: Settings):
+    from fastapi.testclient import TestClient
+
+    from backend.main import create_app
+    from tests.fakes import SlowSource
+
+    manager = CameraManager(settings, source_factory=SlowSource, detector_factory=FakeDetector)
+    with TestClient(create_app(settings, manager)) as client:
+        cam = client.post("/api/v1/cameras", json=PHONE).json()
+        time.sleep(0.2)
+        start = time.monotonic()
+        assert client.post(f"/api/v1/cameras/{cam['id']}/stop").json()["enabled"] is False
+        assert client.post(f"/api/v1/cameras/{cam['id']}/start").json()["enabled"] is True
+        assert client.delete(f"/api/v1/cameras/{cam['id']}").status_code == 204
+        assert time.monotonic() - start < 0.5

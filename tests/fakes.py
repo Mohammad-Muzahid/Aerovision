@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import time
+from typing import ClassVar
 
 import numpy as np
 
@@ -58,3 +59,24 @@ class FakeDetector:
 
     def reset(self) -> None:
         self.resets += 1
+
+
+class SlowSource(FakeSource):
+    """A camera whose read() takes ``delay`` seconds, like a stalled phone. Records which thread closes it."""
+
+    delay = 1.0
+    closed_on: ClassVar[list[str]] = []
+    read_threads: ClassVar[set[str]] = set()
+
+    def read(self) -> Frame | None:
+        import threading
+
+        SlowSource.read_threads.add(threading.current_thread().name)
+        time.sleep(self.delay)
+        return super().read()
+
+    def close(self) -> None:
+        import threading
+
+        SlowSource.closed_on.append(threading.current_thread().name)
+        super().close()

@@ -9,6 +9,9 @@ import cv2
 
 from video.sources.base import Frame, SourceKind, SourceSpec, VideoSource
 
+OPEN_TIMEOUT_MS = 5000
+READ_TIMEOUT_MS = 3000
+
 
 class OpenCVSource(VideoSource):
     def __init__(self, spec: SourceSpec) -> None:
@@ -21,6 +24,18 @@ class OpenCVSource(VideoSource):
         if self.spec.kind is SourceKind.WEBCAM:
             api = cv2.CAP_AVFOUNDATION if sys.platform == "darwin" else cv2.CAP_ANY
             cap = cv2.VideoCapture(int(self.spec.target), api)
+        elif self.spec.kind is SourceKind.STREAM:
+            # bounded waits, so an unplugged phone can never block the capture thread (or a stop) for long
+            cap = cv2.VideoCapture(
+                self.spec.target,
+                cv2.CAP_FFMPEG,
+                [
+                    cv2.CAP_PROP_OPEN_TIMEOUT_MSEC,
+                    OPEN_TIMEOUT_MS,
+                    cv2.CAP_PROP_READ_TIMEOUT_MSEC,
+                    READ_TIMEOUT_MS,
+                ],
+            )
         else:
             cap = cv2.VideoCapture(self.spec.target, cv2.CAP_FFMPEG)
         if not cap.isOpened():

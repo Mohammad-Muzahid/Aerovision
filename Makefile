@@ -31,7 +31,7 @@ dev: ## Run the API and the dashboard together (Ctrl+C stops both)
 
 backend: ## API only, with auto-reload, on http://$(API_HOST):$(API_PORT)
 	.venv/bin/uvicorn backend.main:app --reload --reload-dir backend --reload-dir cv --reload-dir inference --reload-dir video \
-		--host $(API_HOST) --port $(API_PORT)
+		--timeout-graceful-shutdown 2 --host $(API_HOST) --port $(API_PORT)
 
 frontend: ## Dashboard only, on http://localhost:5173
 	cd $(WEB) && npm run dev

@@ -103,12 +103,16 @@ class CameraManager:
                 if r.enabled and self._settings.autostart_cameras:
                     self._start_pipeline(r)
 
-    def shutdown(self) -> None:
+    def shutdown(self, timeout: float = 5.0) -> None:
+        """Signals every camera, then waits: one timeout in total, not one per camera."""
         with self._lock:
             pipelines = list(self._pipelines.values())
             self._pipelines.clear()
         for p in pipelines:
-            p.stop()
+            p.stop(wait=False)
+        for p in pipelines:
+            if not p.join(timeout=timeout):
+                log.warning("camera did not stop in time", extra={"camera": p.camera_id})
 
     # ── registry ─────────────────────────────────────────────────────────────────────────────────────
     def add(self, name: str, spec: SourceSpec) -> CameraRecord:
@@ -139,7 +143,7 @@ class CameraManager:
             pipeline = self._pipelines.pop(camera_id, None)
             self._save()
         if pipeline:
-            pipeline.stop()
+            pipeline.stop(wait=False)
 
     def set_enabled(self, camera_id: str, enabled: bool) -> CameraRecord:
         with self._lock:
@@ -151,7 +155,7 @@ class CameraManager:
                 return record
             pipeline = self._pipelines.pop(camera_id, None)
         if pipeline:
-            pipeline.stop()
+            pipeline.stop(wait=False)
         return record
 
     def list(self) -> list[tuple[CameraRecord, CameraPipeline | None]]:

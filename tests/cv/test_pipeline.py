@@ -75,3 +75,35 @@ def test_large_frames_are_scaled_down_before_detection():
         assert pipeline.stats().resolution == (960, 540)
     finally:
         pipeline.stop()
+
+
+def test_stopping_never_closes_the_camera_from_another_thread_and_can_return_at_once():
+    from tests.fakes import SlowSource
+
+    SlowSource.closed_on, SlowSource.read_threads = [], set()
+    pipeline = CameraPipeline("cam-slow", SPEC, SlowSource, FakeDetector)
+    pipeline.start()
+    time.sleep(0.2)  # the capture thread is now inside a 1 s read()
+    start = time.monotonic()
+    pipeline.stop(wait=False)
+    assert time.monotonic() - start < 0.1  # the caller (an API request) is not blocked
+    assert pipeline.stats().state is CameraState.STOPPED
+    assert pipeline.join(timeout=3.0)  # the threads finish once the read returns
+    assert SlowSource.closed_on == ["capture-cam-slow"]  # released by the thread that reads it
+    assert SlowSource.read_threads == {"capture-cam-slow"}
+
+
+def test_a_restarted_camera_reports_fresh_numbers():
+    pipeline = CameraPipeline("cam-test", SPEC, FakeSource, FakeDetector)
+    pipeline.start()
+    assert wait_for(lambda: pipeline.stats().frames_processed >= 10)
+    pipeline.stop()
+    pipeline.start()
+    try:
+        first = pipeline.stats()
+        assert first.frames_processed < 10
+        assert first.state in {CameraState.STARTING, CameraState.LIVE}
+        assert pipeline.latest_jpeg()[1] is None or first.frames_processed > 0
+        assert wait_for(lambda: pipeline.stats().state is CameraState.LIVE)
+    finally:
+        pipeline.stop()

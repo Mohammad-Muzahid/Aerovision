@@ -123,12 +123,13 @@ export function ComputerVision() {
               {live && stats.active_tracks.length > 0 ? (
                 <Table size="small">
                   <TableHead>
-                    <TableRow><TableCell>Track</TableCell><TableCell>Class</TableCell><TableCell align="right">Confidence</TableCell><TableCell align="right">In view for</TableCell></TableRow>
+                    <TableRow><TableCell>Track</TableCell><TableCell>Re-ID</TableCell><TableCell>Class</TableCell><TableCell align="right">Confidence</TableCell><TableCell align="right">In view for</TableCell></TableRow>
                   </TableHead>
                   <TableBody>
                     {stats.active_tracks.map((t) => (
                       <TableRow key={t.track_id}>
                         <TableCell sx={{ fontFamily: tokens.fontMono }}>#{t.track_id}</TableCell>
+                        <TableCell sx={{ fontFamily: tokens.fontMono, fontWeight: 600 }}>{t.global_id ?? '—'}</TableCell>
                         <TableCell>
                           <Box sx={{ display: 'inline-flex', alignItems: 'center', gap: 1, textTransform: 'capitalize' }}>
                             <Box sx={{ width: 8, height: 8, borderRadius: '2px', bgcolor: CLASS_COLOUR[t.label] ?? tokens.textMuted }} />

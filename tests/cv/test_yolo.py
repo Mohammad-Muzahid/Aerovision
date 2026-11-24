@@ -44,3 +44,23 @@ def test_per_class_thresholds_drop_weak_people_but_keep_their_bags():
     )
     detections, _ = strict.detect(image)
     assert all(d.label != "person" or d.confidence >= 0.95 for d in detections)
+
+
+OSNET = Path("models/reid/osnet_x1_0_msmt17.pth")
+
+
+@pytest.mark.model
+@pytest.mark.skipif(not OSNET.is_file(), reason="Re-ID weights not downloaded (make models)")
+def test_osnet_mirror_image_is_closer_than_another_person():
+    import numpy as np
+    import ultralytics
+
+    from cv.reid.osnet import OsnetEmbedder
+
+    image = cv2.imread(str(Path(ultralytics.__file__).parent / "assets" / "bus.jpg"))
+    a, b = image[400:900, 50:250], image[400:900, 650:810]  # two different people in the sample
+    e = OsnetEmbedder(OSNET, device="cpu")
+    v = e.embed([a, a[:, ::-1].copy(), b])
+    assert v.shape == (3, 512)
+    assert np.allclose(np.linalg.norm(v, axis=1), 1.0, atol=1e-4)
+    assert float(v[0] @ v[1]) > float(v[0] @ v[2])

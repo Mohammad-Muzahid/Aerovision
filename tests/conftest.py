@@ -13,6 +13,7 @@ def settings(tmp_path) -> Settings:
         environment=Environment.TEST,
         log_json=False,
         camera_store=str(tmp_path / "cameras.json"),
+        reid_enabled=False,  # tests that need Re-ID build their own manager with a fake embedder
         _env_file=None,
     )
 

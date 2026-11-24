@@ -13,17 +13,16 @@ Licence: Ultralytics YOLO is AGPL-3.0, which is why this project is AGPL-3.0 too
 
 from __future__ import annotations
 
-import threading
 import time
 from pathlib import Path
 from typing import Any, Protocol
 
 from cv.detection.types import AIRPORT_CLASSES, Detection, StageTimes
+from inference.base.lock import INFERENCE_LOCK
 from video.sources.base import Frame
 
-# PyTorch's MPS backend is not safe to drive from several threads at once, so inference from all cameras
-# is serialised through this lock. Cameras still run in parallel for capture, drawing and encoding.
-_INFERENCE_LOCK = threading.Lock()
+# all model calls share one lock (see inference/base/lock.py)
+_INFERENCE_LOCK = INFERENCE_LOCK
 
 AIRPORT_TRACKER = str(Path(__file__).resolve().parent.parent / "tracking" / "bytetrack_airport.yaml")
 

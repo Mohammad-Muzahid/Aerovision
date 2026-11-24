@@ -50,9 +50,15 @@ describe('dashboard shell', () => {
   })
 
   it('explains planned sections instead of showing fake data', () => {
+    renderAt('/spatial')
+    expect(screen.getByRole('heading', { level: 1, name: '3D Spatial View' })).toBeInTheDocument()
+    expect(screen.getByText('Not connected yet')).toBeInTheDocument()
+  })
+
+  it('shows Re-ID as not running rather than inventing identities', async () => {
     renderAt('/reid')
     expect(screen.getByRole('heading', { level: 1, name: 'Re-ID Intelligence' })).toBeInTheDocument()
-    expect(screen.getByText('Not connected yet')).toBeInTheDocument()
+    expect(await screen.findByText(/Re-ID not running|Re-ID failed/)).toBeInTheDocument()
   })
 
   it('reports the API as down when it cannot be reached', async () => {

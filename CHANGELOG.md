@@ -5,6 +5,20 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.4.0] — 2026-11-24 — Phase 3: Cross-camera Re-ID
+
+### Added
+- OSNet x1.0 (MSMT17) appearance embeddings for person tracks, sampled and embedded on a background worker.
+- Global anonymous identities ("P12") linking tracks across cameras, with handovers and mean time between
+  cameras. In memory only; forgotten 30 minutes after last seen.
+- `GET /api/v1/reid`; Re-ID Intelligence page; global IDs on the video overlay and in the tracks table;
+  "unique after Re-ID" on the Command Centre.
+- `make models` downloads YOLO26s and OSNet.
+- Settings: `AEROVISION_REID_ENABLED`, `_WEIGHTS`, `_THRESHOLD` (0.6), `_TTL_SECONDS` (1800).
+
+### Changed
+- One shared lock for all model calls (`inference/base/lock.py`).
+
 ## [0.3.1] — 2026-11-24 — Better luggage detection, live KPI tiles
 
 ### Changed

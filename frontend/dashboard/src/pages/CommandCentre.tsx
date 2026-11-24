@@ -28,6 +28,8 @@ export function CommandCentre() {
   const z = zoneTotals(zones)
   const { active, recent } = useAlerts()
   const gpu = usePolling((s) => api.gpu(s), 2000)
+  const reid = usePolling((s) => api.reid(s), 3000)
+  const unique = reid.data?.state === 'running' ? reid.data.active_people : null
   return (
     <>
       <PageHeader title="Command Centre" purpose="What is happening across the terminal right now." />
@@ -36,7 +38,7 @@ export function CommandCentre() {
           value={cameras.length ? `${t?.live ?? 0} / ${cameras.length}` : null}
           hint={cameras.length ? 'Live out of added' : `Add one on Live Cameras · ${PLANNED_CAMERAS.length} planned in the simulated terminal`} />
         <KpiCard label="People in view" icon={DirectionsWalkOutlined} value={t ? String(t.people) : null} phase="Live Cameras"
-          hint={t ? `Plus ${t.luggage} luggage items, all live cameras` : 'Needs a live camera'} />
+          hint={t ? `${unique != null ? `${unique} unique after Re-ID · ` : ''}plus ${t.luggage} luggage items` : 'Needs a live camera'} />
         <KpiCard label="Busiest zone" icon={GroupsOutlined} phase="Flow" unit={z?.busiestPct != null ? '% full' : 'people'}
           value={z ? String(z.busiestPct ?? z.busiest.stats!.occupancy) : null}
           hint={z ? `${z.busiest.name}${z.busiest.capacity ? `: ${z.busiest.stats!.occupancy} of ${z.busiest.capacity} people` : ' · no capacity set'}`

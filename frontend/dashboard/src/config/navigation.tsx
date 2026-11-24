@@ -45,7 +45,7 @@ export const NAVIGATION: NavSection[] = [
   { path: '/vision', label: 'Computer Vision', icon: ViewInArOutlined, group: 'Vision', phase: 'Live now',
     purpose: 'What is the detection and tracking pipeline finding, frame by frame?',
     shows: ['Bounding boxes and track IDs', 'Class filters', 'Confidence and trajectories'] },
-  { path: '/reid', label: 'Re-ID Intelligence', icon: FingerprintOutlined, group: 'Vision', phase: 'Phase 3',
+  { path: '/reid', label: 'Re-ID Intelligence', icon: FingerprintOutlined, group: 'Vision', phase: 'Live now',
     purpose: 'How do anonymised tracks move between cameras?',
     shows: ['Cross-camera journeys by anonymised ID', 'Similarity and confidence', 'Camera-to-camera travel times'] },
   { path: '/copilot', label: 'AI Copilot', icon: ChatOutlined, group: 'Intelligence', phase: 'Phase 7',

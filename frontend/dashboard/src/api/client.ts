@@ -1,4 +1,4 @@
-import type { Alerts, Camera, CameraCreate, ComponentStatus, GpuResponse, HardwareResponse, HealthResponse, Occupancy, Zone, ZoneIn } from './types'
+import type { Alerts, Camera, CameraCreate, ComponentStatus, GpuResponse, HardwareResponse, Reid, HealthResponse, Occupancy, Zone, ZoneIn } from './types'
 
 const BASE = import.meta.env.VITE_API_BASE_URL ?? ''
 
@@ -44,6 +44,7 @@ export const api = {
   health: (s?: AbortSignal) => getJson<HealthResponse>('/health', s),
   systemStatus: (s?: AbortSignal) => getJson<ComponentStatus[]>('/api/v1/system/status', s),
   hardware: (s?: AbortSignal) => getJson<HardwareResponse>('/api/v1/system/hardware', s),
+  reid: (s?: AbortSignal) => getJson<Reid>('/api/v1/reid', s),
   gpu: (s?: AbortSignal) => getJson<GpuResponse>('/api/v1/system/gpu', s),
   cameras: (s?: AbortSignal) => getJson<Camera[]>('/api/v1/cameras', s),
   addCamera: (body: CameraCreate) => send<Camera>('POST', '/api/v1/cameras', body),

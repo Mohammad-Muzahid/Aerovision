@@ -19,6 +19,8 @@ from backend.config.settings import Settings
 from backend.schemas.health import ComponentState, ComponentStatus
 from cv.analytics.zones import MIN_POINTS, Zone, ZoneAnalyzer, ZoneKind, ZoneStats
 from cv.detection.yolo import Detector
+from cv.reid.registry import IdentityRegistry
+from cv.reid.service import Embedder, ReidService
 from video.pipelines.camera import CameraPipeline, CameraState
 from video.sources.base import SourceKind, SourceSpec, VideoSource
 
@@ -82,13 +84,33 @@ def yolo_detector_factory(settings: Settings) -> DetectorFactory:
     return make
 
 
+def osnet_factory(settings: Settings) -> Callable[[], Embedder]:
+    def make() -> Embedder:
+        from cv.reid.osnet import OsnetEmbedder  # noqa: PLC0415  needs the cv extra
+        from inference.base.device import resolve_torch_device  # noqa: PLC0415
+
+        weights = Path(settings.reid_weights)
+        if not weights.is_file():
+            raise FileNotFoundError(f"{weights} not found; run `make models` to download it")
+        return OsnetEmbedder(weights, resolve_torch_device(settings.inference_backend.value))
+
+    return make
+
+
 class CameraManager:
     def __init__(
         self,
         settings: Settings,
         source_factory: SourceFactory = default_source_factory,
         detector_factory: DetectorFactory | None = None,
+        embedder_factory: Callable[[], Embedder] | None = None,
     ) -> None:
+        self.reid: ReidService | None = None
+        if settings.reid_enabled:
+            self.reid = ReidService(
+                embedder_factory or osnet_factory(settings),
+                IdentityRegistry(settings.reid_threshold, settings.reid_ttl_seconds),
+            )
         self._settings = settings
         self._store = Path(settings.camera_store)
         self._source_factory = source_factory
@@ -104,6 +126,8 @@ class CameraManager:
 
     # ── lifecycle ────────────────────────────────────────────────────────────────────────────────────
     def load(self) -> None:
+        if self.reid is not None:
+            self.reid.start()
         self._load_zones()
         if not self._store.is_file():
             return
@@ -131,6 +155,8 @@ class CameraManager:
         for p in pipelines:
             if not p.join(timeout=timeout):
                 log.warning("camera did not stop in time", extra={"camera": p.camera_id})
+        if self.reid is not None:
+            self.reid.stop()
 
     # ── registry ─────────────────────────────────────────────────────────────────────────────────────
     def add(self, name: str, spec: SourceSpec) -> CameraRecord:
@@ -165,6 +191,8 @@ class CameraManager:
             self._save_zones()
         if pipeline:
             pipeline.stop(wait=False)
+        if self.reid is not None:
+            self.reid.forget_camera(camera_id)
 
     def set_enabled(self, camera_id: str, enabled: bool) -> CameraRecord:
         with self._lock:
@@ -177,6 +205,8 @@ class CameraManager:
             pipeline = self._pipelines.pop(camera_id, None)
         if pipeline:
             pipeline.stop(wait=False)
+        if self.reid is not None:
+            self.reid.forget_camera(camera_id)
         return record
 
     def list(self) -> list[tuple[CameraRecord, CameraPipeline | None]]:
@@ -272,6 +302,7 @@ class CameraManager:
             self._detector_factory,
             max_width=self._settings.frame_max_width,
             zones=self._analyzer(record.id),
+            reid=self.reid,
         )
         self._pipelines[record.id] = pipeline
         pipeline.start()

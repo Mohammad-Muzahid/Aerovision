@@ -22,6 +22,7 @@ class TrackOut(BaseModel):
     label: str
     confidence: float
     age_seconds: float
+    global_id: str | None = None
 
 
 class CameraStatsOut(BaseModel):

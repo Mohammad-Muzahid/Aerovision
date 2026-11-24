@@ -8,15 +8,24 @@ WEB     := frontend/dashboard
 API_HOST ?= 127.0.0.1
 API_PORT ?= 8000
 
-.PHONY: help setup dev backend frontend test test-python test-web lint format typecheck docker-up docker-down benchmark clean
+.PHONY: help setup models dev backend frontend test test-python test-web lint format typecheck docker-up docker-down benchmark clean
 
 help: ## List the commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
 
 setup: ## Create .venv (API, CV extras, dev tools) and install the dashboard's packages
 	$(UV) sync --extra cv
+	$(MAKE) --no-print-directory models
 	cd $(WEB) && npm ci
 	@test -f .env || (cp .env.example .env && echo "Created .env from .env.example")
+
+models: ## Download the model weights (YOLO26s detection, OSNet Re-ID); skips files already present
+	@mkdir -p models/detection models/reid
+	@test -f models/detection/yolo26s.pt || curl -fL -o models/detection/yolo26s.pt \
+		https://github.com/ultralytics/assets/releases/download/v8.4.0/yolo26s.pt
+	@test -f models/reid/osnet_x1_0_msmt17.pth || curl -fL -o models/reid/osnet_x1_0_msmt17.pth \
+		https://huggingface.co/kaiyangzhou/osnet/resolve/main/osnet_x1_0_msmt17_combineall_256x128_amsgrad_ep150_stp60_lr0.0015_b64_fb10_softmax_labelsmooth_flip_jitter.pth
+	@echo "Models ready."
 
 dev: ## Run the API and the dashboard together (Ctrl+C stops both)
 	@for port in $(API_PORT) 5173; do \

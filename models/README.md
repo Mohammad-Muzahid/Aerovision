@@ -16,6 +16,7 @@ introduced it. TensorRT engines are hardware-specific: build them on the GPU tha
 
 | Model | Version | Source | Licence | Trained on | Input | Since |
 |---|---|---|---|---|---|---|
+| OSNet x1.0 MSMT17 (Re-ID) | huggingface.co/kaiyangzhou/osnet | `make models` downloads it | MIT (weights); MSMT17 dataset is research-only | MSMT17 (person Re-ID) | 128×256 | 0.4.0 |
 | YOLO26s (detection, default) | Ultralytics 8.4.218 assets v8.4.0 | `https://github.com/ultralytics/assets/releases/download/v8.4.0/yolo26s.pt` (downloaded automatically on first camera start) | AGPL-3.0 | COCO (80 classes; the project uses person, backpack, handbag, suitcase) | 960 | 0.3.1 |
 | YOLO26n (detection, faster) | Ultralytics 8.4.218 assets v8.4.0 | `https://github.com/ultralytics/assets/releases/download/v8.4.0/yolo26n.pt` (downloaded automatically on first camera start) | AGPL-3.0 | COCO (80 classes; the project uses person, backpack, handbag, suitcase) | 640 | Phase 1 |
 

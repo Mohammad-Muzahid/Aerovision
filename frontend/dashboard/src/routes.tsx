@@ -6,6 +6,7 @@ import { ComputerVision } from './pages/ComputerVision'
 import { LiveCameras } from './pages/LiveCameras'
 import { PassengerFlow } from './pages/PassengerFlow'
 import { PlannedPage } from './pages/PlannedPage'
+import { ReidPage } from './pages/ReidPage'
 import { SystemHealth } from './pages/SystemHealth'
 
 const BUILT: Record<string, React.ReactNode> = {
@@ -13,6 +14,7 @@ const BUILT: Record<string, React.ReactNode> = {
   '/flow': <PassengerFlow />,
   '/cameras': <LiveCameras />,
   '/vision': <ComputerVision />,
+  '/reid': <ReidPage />,
   '/health': <SystemHealth />,
 }
 

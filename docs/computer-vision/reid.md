@@ -1,6 +1,28 @@
 # Re-identification (Re-ID)
 
-> Status: design; implemented in Phase 3.
+> Status: implemented in Phase 3 (v0.4.0): `cv/reid/osnet.py`, `cv/reid/registry.py`, `cv/reid/service.py`,
+> `GET /api/v1/reid`, dashboard page *Re-ID Intelligence*.
+
+## As built
+
+- **Model:** OSNet x1.0 trained on MSMT17 (weights by the OSNet author, MIT; MSMT17 is a research dataset).
+  Input 128×256, output 512 numbers, L2-normalised. Ported network in `cv/reid/osnet.py`; the weights load with
+  a strict key check.
+- **Sampling:** per track at most one crop every 0.5 s, only when the person is ≥ 64 px tall, confidence ≥ 0.5
+  and not cut off by the image edge. Crops are embedded in batches on one worker thread; when it falls behind,
+  crops are dropped (counted), never frames.
+- **Matching:** a track gets a global ID after 3 crops. Its mean vector is compared with each identity's
+  prototype; the best at or above the threshold (default 0.6, `AEROVISION_REID_THRESHOLD`) is reused, otherwise
+  a new ID starts. An ID held by another live track on the same camera is never reused. Once assigned, a track
+  keeps its ID. The camera transition graph and two-threshold scheme below are not built yet.
+- **Handovers:** counted once, when a track on a new camera is linked, so overlapping views do not count a
+  person walking back and forth.
+- **Measured on this Mac (MPS):** the same crop and its mirror image score 0.97–0.99; four different people in
+  the Ultralytics sample score 0.32–0.44. End to end, two cameras on the same stream linked both clearly visible
+  people (similarity 0.97 and 0.997); people cut off by the frame edge were, by design, not identified.
+  This is a sanity check, not an accuracy benchmark; no airport Re-ID data was evaluated.
+
+## Original design
 
 ```text
 person detection ─► crop ─► feature extractor ─► embedding (L2-normalised) ─► similarity ─► global ID

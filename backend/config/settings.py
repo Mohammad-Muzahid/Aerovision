@@ -47,6 +47,12 @@ class Settings(BaseSettings):
     detection_image_size: int = Field(default=960, ge=320, le=1280)
     luggage_confidence: float = Field(default=0.2, ge=0.05, le=0.95)  # backpack, handbag, suitcase
 
+    # Cross-camera Re-ID (Phase 3). OSNet x1.0 on MSMT17 (MIT weights; the dataset is for research use).
+    reid_enabled: bool = True
+    reid_weights: str = "models/reid/osnet_x1_0_msmt17.pth"
+    reid_threshold: float = Field(default=0.6, ge=0.3, le=0.95)  # cosine similarity to link two tracks
+    reid_ttl_seconds: float = Field(default=1800.0, ge=60.0, le=86400.0)  # forget identities after this
+
     # Cameras added from the dashboard are remembered in this file (git-ignored: URLs can hold passwords)
     camera_store: str = "data/cameras.json"
     zone_store: str = ""  # empty = zones.json next to the camera store

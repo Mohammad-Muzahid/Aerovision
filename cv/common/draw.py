@@ -23,7 +23,9 @@ def annotate(
     frame: Frame,
     detections: list[Detection],
     trails: dict[int, list[tuple[float, float]]],
+    labels: dict[int, str] | None = None,
 ) -> Frame:
+    """Boxes, trails and labels. ``labels`` maps a track ID to its cross-camera identity ("P12")."""
     out = frame.copy()
     h = out.shape[0]
     thick = max(1, round(h / 360))
@@ -42,6 +44,8 @@ def annotate(
         x1, y1, x2, y2 = (int(v) for v in d.box)
         cv2.rectangle(out, (x1, y1), (x2, y2), colour, thick + 1, cv2.LINE_AA)
         tag = f"{d.label} #{d.track_id}" if d.track_id is not None else d.label
+        if labels and d.track_id in labels:
+            tag = f"{d.label} {labels[d.track_id]} #{d.track_id}"
         text = f"{tag}  {d.confidence:.2f}"
         (tw, th), base = cv2.getTextSize(text, cv2.FONT_HERSHEY_SIMPLEX, scale, thick)
         top = max(0, y1 - th - base - 6)

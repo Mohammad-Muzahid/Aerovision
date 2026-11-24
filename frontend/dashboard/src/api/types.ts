@@ -39,6 +39,7 @@ export interface TrackOut {
   label: string
   confidence: number
   age_seconds: number
+  global_id: string | null
 }
 
 /** Every number is measured by the pipeline while it runs; null means not measured yet. */
@@ -136,4 +137,40 @@ export interface GpuResponse {
   utilisation_pct: number | null
   memory_in_use_bytes: number | null
   source: 'macos-ioreg' | 'nvidia-smi' | null
+}
+
+export interface Identity {
+  global_id: string
+  first_seen: string
+  last_seen: string
+  cameras: string[]
+  current_cameras: string[]
+  sightings: number
+  match_similarity: number | null
+}
+
+export interface Handover {
+  from_camera: string
+  to_camera: string
+  count: number
+  mean_transit_seconds: number | null
+}
+
+export interface Reid {
+  enabled: boolean
+  state: 'off' | 'loading' | 'running' | 'failed'
+  error: string | null
+  device: string | null
+  model: string | null
+  threshold: number | null
+  ttl_seconds: number | null
+  crops_embedded: number
+  crops_dropped: number
+  embed_ms: number | null
+  active_people: number
+  identities_in_window: number
+  cross_camera: number
+  linked_tracks: number
+  handovers: Handover[]
+  identities: Identity[]
 }

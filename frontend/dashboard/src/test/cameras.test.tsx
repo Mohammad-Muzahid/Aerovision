@@ -11,7 +11,7 @@ const PHONE: Camera = {
     state: 'live', last_error: null, device: 'mps', resolution: [1280, 720], capture_fps: 29.8, processed_fps: 24.1,
     dropped_frames: 12, counts: { person: 3, suitcase: 1 }, unique_track_ids: 5, frames_processed: 900, uptime_seconds: 37, last_frame_at: 1795000000.0,
     stage_ms: { preprocess: 1.1, inference: 6.4, postprocess: 0.6, tracking: 0.9, draw: 1.2, encode: 3.3, detect_track_total: 9.0, end_to_end: 48.2 },
-    active_tracks: [{ track_id: 4, label: 'person', confidence: 0.88, age_seconds: 12.5 }],
+    active_tracks: [{ track_id: 4, label: 'person', confidence: 0.88, age_seconds: 12.5, global_id: null }],
   },
 }
 const DOWN: Camera = {

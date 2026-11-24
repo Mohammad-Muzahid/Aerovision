@@ -18,7 +18,7 @@ from collections.abc import Callable
 from dataclasses import dataclass, field
 from enum import StrEnum
 from statistics import fmean
-from typing import Any
+from typing import Any, Protocol
 
 from cv.analytics.zones import ZoneAnalyzer
 from cv.detection.types import Detection
@@ -35,6 +35,16 @@ def _cv2() -> Any:
     import cv2  # noqa: PLC0415
 
     return cv2
+
+
+class ReidSink(Protocol):
+    """Where person detections go for cross-camera Re-ID (``cv.reid.service.ReidService``)."""
+
+    def submit(self, camera_id: str, frame: Frame, detections: list[Detection], now: float) -> None: ...
+
+    def labels(self, camera_id: str) -> dict[int, str]: ...
+
+    def forget_camera(self, camera_id: str) -> None: ...
 
 
 class CameraState(StrEnum):
@@ -89,6 +99,7 @@ class TrackView:
     label: str
     confidence: float
     age_seconds: float
+    global_id: str | None = None  # cross-camera identity from Re-ID, people only
 
 
 @dataclass(frozen=True)
@@ -120,8 +131,10 @@ class CameraPipeline:
         jpeg_quality: int = 80,
         max_backoff_seconds: float = 10.0,
         zones: ZoneAnalyzer | None = None,
+        reid: ReidSink | None = None,
     ) -> None:
         self.zones = zones or ZoneAnalyzer()
+        self._reid = reid
         self.camera_id = camera_id
         self.spec = spec
         self._source_factory = source_factory
@@ -214,10 +227,11 @@ class CameraPipeline:
 
     def stats(self) -> CameraStats:
         now = time.monotonic()
+        labels = self._reid.labels(self.camera_id) if self._reid is not None else {}
         with self._lock:
             counts = Counter(d.label for d in self._detections)
             tracks = [
-                TrackView(t.track_id, t.label, t.confidence, round(t.age_seconds, 1))
+                TrackView(t.track_id, t.label, t.confidence, round(t.age_seconds, 1), labels.get(t.track_id))
                 for t in self._history.active(now)
             ]
             return CameraStats(
@@ -301,6 +315,8 @@ class CameraPipeline:
                 captured = self._frame_at
             if self._reconnected:
                 detector.reset()
+                if self._reid is not None:
+                    self._reid.forget_camera(self.camera_id)
                 with self._lock:
                     self._history.clear()
                 self._reconnected = False
@@ -317,8 +333,12 @@ class CameraPipeline:
             trails = self._history.trails()
         size = (frame.shape[1], frame.shape[0])
         self.zones.update(detections, size, now)
+        labels: dict[int, str] = {}
+        if self._reid is not None:
+            self._reid.submit(self.camera_id, frame, detections, now)
+            labels = self._reid.labels(self.camera_id)
         t0 = time.perf_counter()
-        drawn = draw_zones(annotate(frame, detections, trails), self.zones.overlay())
+        drawn = draw_zones(annotate(frame, detections, trails, labels), self.zones.overlay())
         t1 = time.perf_counter()
         ok, buf = cv2.imencode(".jpg", drawn, [cv2.IMWRITE_JPEG_QUALITY, self._jpeg_quality])
         t2 = time.perf_counter()

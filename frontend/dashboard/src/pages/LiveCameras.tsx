@@ -19,7 +19,7 @@ import { AddCameraDialog } from '../components/AddCameraDialog'
 import { CameraView } from '../components/CameraView'
 import { EmptyState } from '../components/EmptyState'
 import { PageHeader } from '../components/PageHeader'
-import { useCameras } from '../hooks/useCameras'
+import { liveTotals, useCameras } from '../hooks/useCameras'
 import { tokens } from '../theme/tokens'
 
 const KIND_LABEL = { webcam: 'Computer camera', stream: 'Network stream', file: 'Video file' } as const
@@ -90,7 +90,7 @@ function CameraTile({ camera, onChanged }: { camera: Camera; onChanged: () => vo
         <Metric label="People" value={live ? String(people) : '—'} />
         <Metric label="Luggage" value={live ? String(luggage) : '—'} />
         <Metric label="FPS" value={live ? num(s?.processed_fps) : '—'} />
-        <Metric label="Inference" value={live && s?.stage_ms.inference != null ? `${num(s.stage_ms.inference)} ms` : '—'} />
+        <Metric label="Delay" value={live && s?.stage_ms.end_to_end != null ? `${num(s.stage_ms.end_to_end, 0)} ms` : '—'} />
       </Box>
     </Paper>
   )
@@ -99,6 +99,7 @@ function CameraTile({ camera, onChanged }: { camera: Camera; onChanged: () => vo
 export function LiveCameras() {
   const { cameras, refresh, loading, error } = useCameras()
   const [adding, setAdding] = useState(false)
+  const totals = liveTotals(cameras)
   return (
     <>
       <PageHeader title="Live Cameras" purpose="Every camera's annotated live view, with people and luggage detected and tracked."
@@ -119,7 +120,13 @@ export function LiveCameras() {
           {cameras.map((c) => <CameraTile key={c.id} camera={c} onChanged={refresh} />)}
         </Box>
       )}
-      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 2 }}>
+      {totals?.syncSpreadMs != null && (
+        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 2 }}>
+          {totals.live} live cameras · newest frames captured within {totals.syncSpreadMs.toFixed(0)} ms of each other ·
+          Delay = time from capture to the annotated frame being ready.
+        </Typography>
+      )}
+      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: totals?.syncSpreadMs != null ? 0.5 : 2 }}>
         Frames are processed in memory and never stored. Track numbers are anonymous and reset when a camera restarts.
       </Typography>
       <AddCameraDialog open={adding} onClose={() => setAdding(false)} onAdded={refresh} count={cameras.length} />

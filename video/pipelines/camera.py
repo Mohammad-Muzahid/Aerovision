@@ -20,6 +20,7 @@ from enum import StrEnum
 from statistics import fmean
 from typing import Any
 
+from cv.analytics.zones import ZoneAnalyzer
 from cv.detection.types import Detection
 from cv.detection.yolo import Detector
 from cv.tracking.history import TrackHistory
@@ -104,6 +105,7 @@ class CameraStats:
     active_tracks: list[TrackView]
     unique_track_ids: int
     frames_processed: int
+    last_frame_at: float | None  # wall-clock capture time (Unix seconds) of the newest processed frame
     uptime_seconds: float | None
 
 
@@ -117,7 +119,9 @@ class CameraPipeline:
         max_width: int = 1280,
         jpeg_quality: int = 80,
         max_backoff_seconds: float = 10.0,
+        zones: ZoneAnalyzer | None = None,
     ) -> None:
+        self.zones = zones or ZoneAnalyzer()
         self.camera_id = camera_id
         self.spec = spec
         self._source_factory = source_factory
@@ -134,6 +138,8 @@ class CameraPipeline:
         self._source: VideoSource | None = None
 
         self._frame: Frame | None = None
+        self._frame_at = (0.0, 0.0)  # (monotonic, wall clock) when the waiting frame was captured
+        self._last_frame_at: float | None = None
         self._frame_seq = 0
         self._jpeg: bytes | None = None
         self._jpeg_seq = 0
@@ -160,6 +166,7 @@ class CameraPipeline:
             self._capture_rate, self._process_rate = _Rate(), _Rate()
             self._stages, self._dropped, self._processed = {}, 0, 0
             self._detections, self._jpeg, self._resolution = [], None, None
+            self._last_frame_at = None
             self._history.clear()
         with self._new_frame:
             self._frame = None
@@ -227,6 +234,7 @@ class CameraPipeline:
                 unique_track_ids=self._history.unique_count,
                 frames_processed=self._processed,
                 uptime_seconds=round(now - self._started_at, 1) if self._started_at else None,
+                last_frame_at=self._last_frame_at,
             )
 
     # ── threads ──────────────────────────────────────────────────────────────────────────────────────
@@ -253,6 +261,7 @@ class CameraPipeline:
                     if self._frame is not None:
                         self._dropped += 1  # the previous frame was never processed
                     self._frame = frame
+                    self._frame_at = (now, time.time())
                     self._frame_seq += 1
                     self._new_frame.notify()
                 with self._lock:  # read() mostly waits for the camera, so its duration is not a cost
@@ -289,15 +298,16 @@ class CameraPipeline:
                 if self._stop.is_set() or self._frame is None or self._frame_seq == last_seq:
                     continue
                 frame, last_seq, self._frame = self._frame, self._frame_seq, None
+                captured = self._frame_at
             if self._reconnected:
                 detector.reset()
                 with self._lock:
                     self._history.clear()
                 self._reconnected = False
-            self._process(frame, detector)
+            self._process(frame, detector, captured)
 
-    def _process(self, frame: Frame, detector: Detector) -> None:
-        from cv.common.draw import annotate  # noqa: PLC0415  needs OpenCV
+    def _process(self, frame: Frame, detector: Detector, captured: tuple[float, float]) -> None:
+        from cv.common.draw import annotate, draw_zones  # noqa: PLC0415  needs OpenCV
 
         cv2 = _cv2()
         detections, times = detector.detect(frame)
@@ -305,8 +315,10 @@ class CameraPipeline:
         with self._lock:
             self._history.update(detections, now)
             trails = self._history.trails()
+        size = (frame.shape[1], frame.shape[0])
+        self.zones.update(detections, size, now)
         t0 = time.perf_counter()
-        drawn = annotate(frame, detections, trails)
+        drawn = draw_zones(annotate(frame, detections, trails), self.zones.overlay())
         t1 = time.perf_counter()
         ok, buf = cv2.imencode(".jpg", drawn, [cv2.IMWRITE_JPEG_QUALITY, self._jpeg_quality])
         t2 = time.perf_counter()
@@ -325,7 +337,10 @@ class CameraPipeline:
                 self._record(name, value)
             self._record("draw", (t1 - t0) * 1000)
             self._record("encode", (t2 - t1) * 1000)
-            if self._state is not CameraState.LIVE:
+            # capture → annotated frame ready: includes waiting for the model, the real delay a viewer sees
+            self._record("end_to_end", (time.monotonic() - captured[0]) * 1000)
+            self._last_frame_at = captured[1]
+            if self._state is not CameraState.LIVE and not self._stop.is_set():  # a stop wins any race
                 self._state, self._error = CameraState.LIVE, None
                 log.info("camera live", extra={"camera": self.camera_id})
 
@@ -343,6 +358,8 @@ class CameraPipeline:
         self._stages.setdefault(stage, _Rolling()).add(ms)
 
     def _fail(self, message: str) -> None:
+        if self._stop.is_set():
+            return
         with self._lock:
             changed = message != self._error
             self._state, self._error = CameraState.RECONNECTING, message

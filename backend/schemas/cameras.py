@@ -37,6 +37,9 @@ class CameraStatsOut(BaseModel):
     active_tracks: list[TrackOut]
     unique_track_ids: int
     frames_processed: int
+    last_frame_at: float | None = Field(
+        description="Capture time of the newest processed frame, Unix seconds"
+    )
     uptime_seconds: float | None
 
 

@@ -23,8 +23,8 @@ copilot that answers questions from live data through tools, never by guessing.
 |---|---|---|
 | 0 | Foundation: structure, environments, health API, dashboard shell, tests, docs | **Done** |
 | 1 | Core CV: video → YOLO → tracking → visualisation (Mac camera, Android phones, video files) | **Done** |
-| 2 | Multi-camera: synchronisation, zones, global track IDs | Next |
-| 3 | Re-ID: embeddings, matching, cross-camera identity | Planned |
+| 2 | Multi-camera: zones, occupancy and waiting time, alerts, capture timing across cameras | **Done** |
+| 3 | Re-ID: embeddings, matching, cross-camera identity (global track IDs) | Next |
 | 4 | Calibration and 3D: homography, triangulation, spatial view | Planned |
 | 5 | GPU inference architecture: MPS, ONNX, benchmarks, TensorRT interface | Planned |
 | 6 | Kafka and services: events, producers, consumers | Planned |
@@ -90,6 +90,17 @@ Open **Live Cameras → Add camera** in the dashboard.
 - **Video file:** a path to an `.mp4`/`.mov` on this computer; it plays in a loop.
 
 Frames are processed in memory and never written to disk. Track IDs are anonymous and per camera.
+
+## Zones and alerts
+
+On **Computer Vision**, pick a live camera and press **Draw zone**: click the corners of an area (a queue, a
+desk, a gate), give it a type and, optionally, a capacity. A person is inside when their feet are inside the
+shape. **Flight & Passenger Flow** then shows, per zone: people inside now, average and longest stay, entries
+and exits, a level (normal, busy at 80 %, over capacity) and a one-hour occupancy chart.
+
+Alerts are raised from measured state only: a camera that has sent no frames for 10 s, or a zone above its
+capacity for 5 s. They clear themselves 5 s after the condition ends. Limits today: counts and history are
+in memory (PostgreSQL in Phase 6), and a person seen by two cameras is counted by each until Re-ID (Phase 3).
 
 ## Where things are
 

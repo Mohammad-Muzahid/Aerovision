@@ -5,17 +5,19 @@ Cameras are kept in a small JSON file (``AEROVISION_CAMERA_STORE``). PostgreSQL 
 
 from __future__ import annotations
 
+import builtins
 import json
 import logging
 import secrets
 import threading
-from collections.abc import Callable
+from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 
 from backend.config.settings import Settings
 from backend.schemas.health import ComponentState, ComponentStatus
+from cv.analytics.zones import MIN_POINTS, Zone, ZoneAnalyzer, ZoneKind, ZoneStats
 from cv.detection.yolo import Detector
 from video.pipelines.camera import CameraPipeline, CameraState
 from video.sources.base import SourceKind, SourceSpec, VideoSource
@@ -31,6 +33,14 @@ class CameraLimitError(RuntimeError):
 
 
 class CameraNotFoundError(KeyError):
+    pass
+
+
+class ZoneNotFoundError(KeyError):
+    pass
+
+
+class ZoneError(ValueError):
     pass
 
 
@@ -84,9 +94,15 @@ class CameraManager:
         self._lock = threading.RLock()
         self._records: dict[str, CameraRecord] = {}
         self._pipelines: dict[str, CameraPipeline] = {}
+        self._zone_store = (
+            Path(settings.zone_store) if settings.zone_store else self._store.with_name("zones.json")
+        )
+        self._zones: dict[str, Zone] = {}
+        self._analyzers: dict[str, ZoneAnalyzer] = {}  # per camera; outlives pipeline restarts
 
     # ── lifecycle ────────────────────────────────────────────────────────────────────────────────────
     def load(self) -> None:
+        self._load_zones()
         if not self._store.is_file():
             return
         try:
@@ -142,6 +158,9 @@ class CameraManager:
             del self._records[camera_id]
             pipeline = self._pipelines.pop(camera_id, None)
             self._save()
+            self._zones = {k: z for k, z in self._zones.items() if z.camera_id != camera_id}
+            self._analyzers.pop(camera_id, None)
+            self._save_zones()
         if pipeline:
             pipeline.stop(wait=False)
 
@@ -184,6 +203,56 @@ class CameraManager:
             detail = f"{live} of {len(running)} running cameras live"
         return ComponentStatus(name="CV Pipeline", state=ComponentState.DEGRADED, detail=detail)
 
+    # ── zones ────────────────────────────────────────────────────────────────────────────────────────
+    def zones(self) -> builtins.list[tuple[Zone, ZoneStats | None]]:
+        with self._lock:
+            out = []
+            for z in self._zones.values():
+                analyzer = self._analyzers.get(z.camera_id)
+                pipeline = self._pipelines.get(z.camera_id)
+                live = pipeline is not None and pipeline.stats().state is CameraState.LIVE
+                stats = analyzer.snapshot().get(z.id) if analyzer and live else None
+                out.append((z, stats))
+            return out
+
+    def save_zone(
+        self,
+        camera_id: str,
+        name: str,
+        kind: ZoneKind,
+        points: Sequence[tuple[float, float]],
+        capacity: int | None,
+        zone_id: str | None = None,
+    ) -> Zone:
+        if len(points) < MIN_POINTS:
+            raise ZoneError("A zone needs at least three points")
+        if any(not (0.0 <= x <= 1.0 and 0.0 <= y <= 1.0) for x, y in points):
+            raise ZoneError("Zone points must lie inside the image (0 to 1)")
+        with self._lock:
+            self._get(camera_id)
+            if zone_id is not None and zone_id not in self._zones:
+                raise ZoneNotFoundError(zone_id)
+            zone = Zone(
+                id=zone_id or f"zone-{secrets.token_hex(3)}",
+                camera_id=camera_id,
+                name=name.strip(),
+                kind=kind,
+                points=tuple((round(x, 4), round(y, 4)) for x, y in points),
+                capacity=capacity,
+            )
+            self._zones[zone.id] = zone
+            self._save_zones()
+            self._push_zones(camera_id)
+            return zone
+
+    def delete_zone(self, zone_id: str) -> None:
+        with self._lock:
+            zone = self._zones.pop(zone_id, None)
+            if zone is None:
+                raise ZoneNotFoundError(zone_id)
+            self._save_zones()
+            self._push_zones(zone.camera_id)
+
     # ── internals (caller holds the lock) ───────────────────────────────────────────────────────────
     def _get(self, camera_id: str) -> CameraRecord:
         try:
@@ -200,14 +269,67 @@ class CameraManager:
             self._source_factory,
             self._detector_factory,
             max_width=self._settings.frame_max_width,
+            zones=self._analyzer(record.id),
         )
         self._pipelines[record.id] = pipeline
         pipeline.start()
 
+    def _analyzer(self, camera_id: str) -> ZoneAnalyzer:
+        if camera_id not in self._analyzers:
+            self._analyzers[camera_id] = ZoneAnalyzer()
+            self._push_zones(camera_id)
+        return self._analyzers[camera_id]
+
+    def _push_zones(self, camera_id: str) -> None:
+        analyzer = self._analyzers.get(camera_id)
+        if analyzer is not None:
+            analyzer.set_zones([z for z in self._zones.values() if z.camera_id == camera_id])
+
+    def _load_zones(self) -> None:
+        if not self._zone_store.is_file():
+            return
+        try:
+            rows = json.loads(self._zone_store.read_text())
+            zones = [
+                Zone(
+                    id=r["id"],
+                    camera_id=r["camera_id"],
+                    name=r["name"],
+                    kind=ZoneKind(r["kind"]),
+                    points=tuple((float(x), float(y)) for x, y in r["points"]),
+                    capacity=r.get("capacity"),
+                )
+                for r in rows
+            ]
+        except (OSError, ValueError, TypeError, KeyError) as exc:
+            log.error("zone store unreadable, starting without zones", extra={"error": str(exc)})
+            return
+        with self._lock:
+            self._zones = {z.id: z for z in zones}
+
+    def _save_zones(self) -> None:
+        rows = [
+            {
+                "id": z.id,
+                "camera_id": z.camera_id,
+                "name": z.name,
+                "kind": z.kind.value,
+                "points": [list(p) for p in z.points],
+                "capacity": z.capacity,
+            }
+            for z in self._zones.values()
+        ]
+        _write_json(self._zone_store, rows)
+
     def _save(self) -> None:
-        self._store.parent.mkdir(parents=True, exist_ok=True)
         rows = [{**asdict(r), "kind": r.kind.value} for r in self._records.values()]
-        tmp = self._store.with_suffix(".tmp")
-        tmp.write_text(json.dumps(rows, indent=2))
-        tmp.chmod(0o600)  # stream URLs may contain a password
-        tmp.replace(self._store)
+        _write_json(self._store, rows)
+
+
+def _write_json(path: Path, rows: object) -> None:
+    """Atomic write, readable only by the owner (camera URLs may contain a password)."""
+    path.parent.mkdir(parents=True, exist_ok=True)
+    tmp = path.with_suffix(".tmp")
+    tmp.write_text(json.dumps(rows, indent=2))
+    tmp.chmod(0o600)
+    tmp.replace(path)

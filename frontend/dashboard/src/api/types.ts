@@ -55,6 +55,8 @@ export interface CameraStats {
   active_tracks: TrackOut[]
   unique_track_ids: number
   frames_processed: number
+  /** capture time of the newest processed frame, Unix seconds */
+  last_frame_at: number | null
   uptime_seconds: number | null
 }
 
@@ -72,4 +74,59 @@ export interface CameraCreate {
   name: string
   kind: SourceKind
   target: string
+}
+
+export type ZoneKind = 'queue' | 'check_in' | 'security' | 'gate' | 'baggage' | 'general'
+export type ZoneLevel = 'normal' | 'busy' | 'over' | 'unset'
+
+export interface ZoneStats {
+  occupancy: number
+  peak: number
+  entries: number
+  exits: number
+  level: ZoneLevel
+  longest_dwell_seconds: number | null
+  mean_dwell_seconds: number | null
+  completed_visits: number
+}
+
+export interface Zone {
+  id: string
+  camera_id: string
+  name: string
+  kind: ZoneKind
+  points: [number, number][]
+  capacity: number | null
+  /** null while the zone's camera is not live */
+  stats: ZoneStats | null
+}
+
+export interface ZoneIn {
+  camera_id: string
+  name: string
+  kind: ZoneKind
+  points: [number, number][]
+  capacity: number | null
+}
+
+export interface Alert {
+  id: string
+  type: string
+  severity: 'warning' | 'critical'
+  title: string
+  detail: string
+  source_id: string
+  raised_at: string
+  cleared_at: string | null
+}
+
+export interface Alerts {
+  active: Alert[]
+  recent: Alert[]
+}
+
+export interface Occupancy {
+  sample_seconds: number
+  zones: Zone[]
+  samples: ({ at: string } & Record<string, number | null | string>)[]
 }

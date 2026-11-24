@@ -13,17 +13,21 @@ from backend.config.settings import Settings, get_settings
 from backend.core.logging import configure_logging
 from backend.core.middleware import request_context
 from backend.services.cameras import CameraManager
+from backend.services.monitor import Monitor
 
 
 def create_app(settings: Settings | None = None, cameras: CameraManager | None = None) -> FastAPI:
     settings = settings or get_settings()
     configure_logging(settings.log_level, settings.log_json)
     manager = cameras or CameraManager(settings)
+    monitor = Monitor(manager)
 
     @asynccontextmanager
     async def lifespan(_: FastAPI) -> AsyncIterator[None]:
         manager.load()
+        monitor.start()
         yield
+        monitor.stop()
         manager.shutdown()
 
     app = FastAPI(
@@ -33,6 +37,7 @@ def create_app(settings: Settings | None = None, cameras: CameraManager | None =
         lifespan=lifespan,
     )
     app.state.cameras = manager
+    app.state.monitor = monitor
     app.dependency_overrides[get_settings] = lambda: settings
     app.add_middleware(
         CORSMiddleware,

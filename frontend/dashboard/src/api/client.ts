@@ -1,4 +1,4 @@
-import type { Camera, CameraCreate, ComponentStatus, HardwareResponse, HealthResponse } from './types'
+import type { Alerts, Camera, CameraCreate, ComponentStatus, HardwareResponse, HealthResponse, Occupancy, Zone, ZoneIn } from './types'
 
 const BASE = import.meta.env.VITE_API_BASE_URL ?? ''
 
@@ -20,7 +20,7 @@ export async function getJson<T>(path: string, signal?: AbortSignal): Promise<{ 
 }
 
 /** POST/DELETE helper. FastAPI error bodies carry a `detail` that is shown to the user as is. */
-async function send<T>(method: 'POST' | 'DELETE', path: string, body?: unknown): Promise<T> {
+async function send<T>(method: 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {
     method,
     headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
@@ -49,4 +49,10 @@ export const api = {
   removeCamera: (id: string) => send<void>('DELETE', `/api/v1/cameras/${id}`),
   startCamera: (id: string) => send<Camera>('POST', `/api/v1/cameras/${id}/start`),
   stopCamera: (id: string) => send<Camera>('POST', `/api/v1/cameras/${id}/stop`),
+  zones: (s?: AbortSignal) => getJson<Zone[]>('/api/v1/zones', s),
+  addZone: (body: ZoneIn) => send<Zone>('POST', '/api/v1/zones', body),
+  updateZone: (id: string, body: ZoneIn) => send<Zone>('PUT', `/api/v1/zones/${id}`, body),
+  deleteZone: (id: string) => send<void>('DELETE', `/api/v1/zones/${id}`),
+  alerts: (s?: AbortSignal) => getJson<Alerts>('/api/v1/alerts', s),
+  occupancy: (s?: AbortSignal) => getJson<Occupancy>('/api/v1/analytics/occupancy', s),
 }

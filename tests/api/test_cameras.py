@@ -131,3 +131,63 @@ def test_switching_off_and_removing_answer_immediately_even_while_the_camera_is_
         assert client.post(f"/api/v1/cameras/{cam['id']}/start").json()["enabled"] is True
         assert client.delete(f"/api/v1/cameras/{cam['id']}").status_code == 204
         assert time.monotonic() - start < 0.5
+
+
+def test_zones_can_be_drawn_edited_listed_and_deleted(client, settings: Settings):
+    cam = client.post("/api/v1/cameras", json=PHONE).json()
+    wait_live(client, cam["id"])
+    body = {
+        "camera_id": cam["id"],
+        "name": "Queue",
+        "kind": "queue",
+        "capacity": 5,
+        "points": [[0, 0], [1, 0], [1, 1], [0, 1]],
+    }
+    r = client.post("/api/v1/zones", json=body)
+    assert r.status_code == 201
+    zone = r.json()
+    end = time.monotonic() + 5
+    while time.monotonic() < end:  # the fake person stands inside the whole-image zone
+        z = client.get("/api/v1/zones").json()[0]
+        if z["stats"] and z["stats"]["occupancy"] == 1:
+            break
+        time.sleep(0.05)
+    assert z["stats"]["occupancy"] == 1
+    assert z["stats"]["level"] == "normal"
+    edited = client.put(f"/api/v1/zones/{zone['id']}", json={**body, "name": "Queue A"}).json()
+    assert edited["name"] == "Queue A"
+    zone_file = Path(settings.camera_store).with_name("zones.json")  # stored next to the cameras
+    assert stat.S_IMODE(zone_file.stat().st_mode) == 0o600
+    assert client.delete(f"/api/v1/zones/{zone['id']}").status_code == 204
+    assert client.get("/api/v1/zones").json() == []
+
+
+@pytest.mark.parametrize(
+    "change",
+    [
+        {"points": [[0, 0], [1, 1]]},
+        {"points": [[0, 0], [2, 0], [1, 1]]},
+        {"camera_id": "cam-nope"},
+        {"capacity": 0},
+    ],
+)
+def test_invalid_zones_are_rejected(client, change):
+    cam = client.post("/api/v1/cameras", json=PHONE).json()
+    body = {"camera_id": cam["id"], "name": "Z", "points": [[0, 0], [1, 0], [1, 1]], **change}
+    assert client.post("/api/v1/zones", json=body).status_code == 422
+
+
+def test_removing_a_camera_removes_its_zones(client):
+    cam = client.post("/api/v1/cameras", json=PHONE).json()
+    client.post(
+        "/api/v1/zones", json={"camera_id": cam["id"], "name": "Z", "points": [[0, 0], [1, 0], [1, 1]]}
+    )
+    client.delete(f"/api/v1/cameras/{cam['id']}")
+    assert client.get("/api/v1/zones").json() == []
+
+
+def test_alerts_and_occupancy_endpoints_answer(client):
+    assert client.get("/api/v1/alerts").json() == {"active": [], "recent": []}
+    occ = client.get("/api/v1/analytics/occupancy").json()
+    assert occ["sample_seconds"] == 5.0
+    assert occ["zones"] == []

@@ -30,7 +30,7 @@ export const NAVIGATION: NavSection[] = [
   { path: '/', label: 'Command Centre', icon: DashboardOutlined, group: 'Operations', phase: 'Phase 2',
     purpose: 'What is happening across the terminal right now?',
     shows: ['Live KPIs', 'Terminal map with density and alerts', 'Live alerts', 'Platform status'] },
-  { path: '/flow', label: 'Flight & Passenger Flow', icon: FlightTakeoffOutlined, group: 'Operations', phase: 'Phase 2',
+  { path: '/flow', label: 'Flight & Passenger Flow', icon: FlightTakeoffOutlined, group: 'Operations', phase: 'Live now',
     purpose: 'How are passengers moving between check-in, security and the gates?',
     shows: ['Flow between zones', 'Queue lengths and waiting times', 'Throughput by hour'] },
   { path: '/incidents', label: 'Incidents', icon: ReportProblemOutlined, group: 'Operations', phase: 'Phase 9',

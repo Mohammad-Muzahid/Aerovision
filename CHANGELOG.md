@@ -5,6 +5,33 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.3.0] — 2026-11-24 — Phase 2: Zones, occupancy and alerts
+
+### Added
+- Zones drawn on a live camera's image (polygon, type, optional capacity), stored in `data/zones.json`
+  next to the camera store (owner-only). Counted live per camera: occupancy, peak, entries, exits, average
+  and longest stay, level (normal / busy at 80 % / over capacity). Briefly hidden people are not counted as
+  leaving (1.5 s grace). Zones are drawn on the annotated stream.
+- Monitor service: alerts for cameras offline for 10 s and zones over capacity for 5 s, cleared 5 s after
+  the condition ends (no flapping); zone occupancy sampled every 5 s for one hour.
+- API: `/api/v1/zones` (list, add, edit, delete), `/api/v1/alerts`, `/api/v1/analytics/occupancy`.
+- Capture timestamps on every frame: per-camera capture-to-screen delay, and how far apart the cameras'
+  newest frames were captured.
+- Dashboard: zone drawing and zone list on Computer Vision; Flight & Passenger Flow page with zone cards,
+  an occupancy chart (validated colour palette, hover readout, table view) and alerts; Command Centre KPIs for
+  the busiest zone, zones over capacity and capture-to-screen delay; live alerts panel.
+- Tests: 66 Python, 16 dashboard.
+
+### Fixed
+- Switching a camera off hung the API (camera released from the wrong thread); stop is now immediate.
+- Ctrl+C and reloads waited forever while a browser was watching a stream.
+- A restarted camera showed the previous run's numbers; a frame finishing after "stop" could mark it live.
+
+### Changed
+- Global track IDs across cameras moved to Phase 3, where Re-ID provides them.
+- The Command Centre terminal map is labelled as the planned layout; placing real cameras on it needs
+  calibration (Phase 4).
+
 ## [0.2.0] — 2026-11-24 — Phase 1: Core computer vision
 
 ### Added

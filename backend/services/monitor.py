@@ -1,0 +1,168 @@
+"""Watches the cameras and zones once a second: raises and clears alerts, and samples zone occupancy.
+
+Alerts come only from measured state:
+- **camera offline**: a switched-on camera has not delivered frames for ``camera_offline_after`` seconds;
+- **zone over capacity**: more people than the zone's capacity for ``over_capacity_after`` seconds.
+
+An alert clears itself once the condition has been gone for ``clear_after`` seconds (so a count hovering
+around the limit does not flap) and stays in the history. Both live in memory; PostgreSQL
+and Kafka take over in Phase 6.
+"""
+
+from __future__ import annotations
+
+import logging
+import threading
+import time
+from collections import deque
+from dataclasses import dataclass, replace
+from datetime import UTC, datetime
+from enum import StrEnum
+
+from backend.services.cameras import CameraManager
+from cv.analytics.zones import ZoneLevel
+from video.pipelines.camera import CameraState
+
+log = logging.getLogger("aerovision.monitor")
+
+
+class Severity(StrEnum):
+    WARNING = "warning"
+    CRITICAL = "critical"
+
+
+@dataclass(frozen=True)
+class Alert:
+    id: str
+    type: str
+    severity: Severity
+    title: str
+    detail: str
+    source_id: str  # camera or zone id
+    raised_at: str
+    cleared_at: str | None = None
+
+
+@dataclass(frozen=True)
+class OccupancySample:
+    at: str  # ISO time, UTC
+    zones: dict[str, int | None]  # None while the zone's camera is not live
+
+
+def _iso(ts: float | None = None) -> str:
+    return datetime.fromtimestamp(ts if ts is not None else time.time(), UTC).isoformat(timespec="seconds")
+
+
+class Monitor:
+    def __init__(
+        self,
+        cameras: CameraManager,
+        interval: float = 1.0,
+        sample_every: float = 5.0,
+        history_minutes: int = 60,
+        camera_offline_after: float = 10.0,
+        over_capacity_after: float = 5.0,
+        clear_after: float = 5.0,
+    ) -> None:
+        self._clear_after = clear_after  # hysteresis: a count hovering at the limit must not flap the alert
+        self._clear_since: dict[str, float] = {}
+        self._cameras = cameras
+        self._interval = interval
+        self._sample_every = sample_every
+        self._offline_after = camera_offline_after
+        self._over_after = over_capacity_after
+        self._lock = threading.Lock()
+        self._active: dict[str, Alert] = {}
+        self._history: deque[Alert] = deque(maxlen=200)
+        self._samples: deque[OccupancySample] = deque(maxlen=int(history_minutes * 60 / sample_every))
+        self._down_since: dict[str, float] = {}
+        self._last_sample = 0.0
+        self._stop = threading.Event()
+        self._thread: threading.Thread | None = None
+
+    def start(self) -> None:
+        self._stop.clear()
+        self._thread = threading.Thread(target=self._run, name="monitor", daemon=True)
+        self._thread.start()
+
+    def stop(self) -> None:
+        self._stop.set()
+        if self._thread:
+            self._thread.join(2.0)
+
+    @property
+    def sample_seconds(self) -> float:
+        return self._sample_every
+
+    def alerts(self) -> tuple[list[Alert], list[Alert]]:
+        """Active alerts (newest first) and the recent history including cleared ones."""
+        with self._lock:
+            active = sorted(self._active.values(), key=lambda a: a.raised_at, reverse=True)
+            return active, list(reversed(self._history))
+
+    def occupancy(self) -> list[OccupancySample]:
+        with self._lock:
+            return list(self._samples)
+
+    def tick(self, now: float | None = None) -> None:
+        """One evaluation. Public so tests can drive time."""
+        now = time.monotonic() if now is None else now
+        wanted: dict[str, Alert] = {}
+        for record, pipeline in self._cameras.list():
+            stats = pipeline.stats() if pipeline else None
+            if stats is None or stats.state is not CameraState.RECONNECTING:
+                self._down_since.pop(record.id, None)
+                continue
+            since = self._down_since.setdefault(record.id, now)
+            if now - since >= self._offline_after:
+                wanted[f"camera_offline:{record.id}"] = Alert(
+                    id=f"camera_offline:{record.id}",
+                    type="camera_offline",
+                    severity=Severity.WARNING,
+                    title=f"{record.name} is offline",
+                    detail=stats.last_error or "No frames received",
+                    source_id=record.id,
+                    raised_at="",
+                )
+        zones = self._cameras.zones()
+        for zone, zs in zones:
+            if zs is None or zs.level is not ZoneLevel.OVER or zs.over_since is None:
+                continue
+            if now - zs.over_since >= self._over_after:
+                wanted[f"zone_over:{zone.id}"] = Alert(
+                    id=f"zone_over:{zone.id}",
+                    type="zone_over_capacity",
+                    severity=Severity.CRITICAL,
+                    title=f"{zone.name} is over capacity",
+                    detail=f"{zs.occupancy} people, capacity {zone.capacity}",
+                    source_id=zone.id,
+                    raised_at="",
+                )
+        with self._lock:
+            for key, alert in wanted.items():
+                current = self._active.get(key)
+                # keep the original raise time; refresh the detail (counts change)
+                self._active[key] = replace(alert, raised_at=current.raised_at if current else _iso())
+                if current is None:
+                    log.warning("alert raised", extra={"alert": key, "detail": alert.detail})
+            for key in wanted:
+                self._clear_since.pop(key, None)
+            for key in [k for k in self._active if k not in wanted]:
+                if now - self._clear_since.setdefault(key, now) < self._clear_after:
+                    continue  # condition ended, but not for long enough yet
+                del self._clear_since[key]
+                cleared = replace(self._active.pop(key), cleared_at=_iso())
+                self._history.append(cleared)
+                log.info("alert cleared", extra={"alert": key})
+            if now - self._last_sample >= self._sample_every:
+                self._last_sample = now
+                self._samples.append(
+                    OccupancySample(at=_iso(), zones={z.id: (s.occupancy if s else None) for z, s in zones})
+                )
+
+    def _run(self) -> None:
+        while not self._stop.wait(self._interval):
+            try:
+                self.tick()
+            except Exception:
+                log.exception("monitor tick failed")

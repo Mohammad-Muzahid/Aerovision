@@ -9,8 +9,8 @@ const PHONE: Camera = {
   created_at: '2026-11-24T10:00:00+00:00',
   stats: {
     state: 'live', last_error: null, device: 'mps', resolution: [1280, 720], capture_fps: 29.8, processed_fps: 24.1,
-    dropped_frames: 12, counts: { person: 3, suitcase: 1 }, unique_track_ids: 5, frames_processed: 900, uptime_seconds: 37,
-    stage_ms: { preprocess: 1.1, inference: 6.4, postprocess: 0.6, tracking: 0.9, draw: 1.2, encode: 3.3, detect_track_total: 9.0 },
+    dropped_frames: 12, counts: { person: 3, suitcase: 1 }, unique_track_ids: 5, frames_processed: 900, uptime_seconds: 37, last_frame_at: 1795000000.0,
+    stage_ms: { preprocess: 1.1, inference: 6.4, postprocess: 0.6, tracking: 0.9, draw: 1.2, encode: 3.3, detect_track_total: 9.0, end_to_end: 48.2 },
     active_tracks: [{ track_id: 4, label: 'person', confidence: 0.88, age_seconds: 12.5 }],
   },
 }
@@ -59,7 +59,7 @@ describe('Live Cameras', () => {
     const live = await screen.findByRole('region', { name: 'Phone 1' })
     expect(within(live).getByText('Live')).toBeInTheDocument()
     expect(within(live).getByText('24.1')).toBeInTheDocument()
-    expect(within(live).getByText('6.4 ms')).toBeInTheDocument()
+    expect(within(live).getByText('48 ms')).toBeInTheDocument() // capture to annotated frame
     const down = screen.getByRole('region', { name: 'Phone 2' })
     expect(within(down).getByText('Reconnecting')).toBeInTheDocument()
     expect(within(down).getByText(/Could not connect/)).toBeInTheDocument()

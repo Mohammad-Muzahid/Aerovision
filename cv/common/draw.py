@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections.abc import Sequence
+
 import cv2
 
 from cv.detection.types import Detection
@@ -55,3 +57,47 @@ def annotate(
             cv2.LINE_AA,
         )
     return out
+
+
+ZONE_COLOURS: dict[str, tuple[int, int, int]] = {  # BGR, by zone level
+    "normal": (94, 197, 34),
+    "busy": (11, 158, 245),
+    "over": (68, 68, 239),
+    "unset": (184, 163, 148),
+}
+
+
+def draw_zones(frame: Frame, zones: Sequence[tuple[tuple[tuple[float, float], ...], str, str]]) -> Frame:
+    """Zone outlines with a translucent fill and a label; points are normalised 0..1. Draws in place."""
+    if not zones:
+        return frame
+    import numpy as np  # noqa: PLC0415
+
+    h, w = frame.shape[:2]
+    thick = max(1, round(h / 400))
+    scale = max(0.4, h / 1300)
+    fill = frame.copy()
+    polys = []
+    for points, label, level in zones:
+        colour = ZONE_COLOURS.get(str(level), ZONE_COLOURS["unset"])
+        pts = np.array([[round(x * w), round(y * h)] for x, y in points], dtype=np.int32)
+        cv2.fillPoly(fill, [pts], colour)
+        polys.append((pts, label, colour))
+    cv2.addWeighted(fill, 0.18, frame, 0.82, 0, dst=frame)
+    for pts, label, colour in polys:
+        cv2.polylines(frame, [pts], isClosed=True, color=colour, thickness=thick + 1, lineType=cv2.LINE_AA)
+        x, y = int(pts[:, 0].min()), int(pts[:, 1].min())
+        (tw, th), base = cv2.getTextSize(label, cv2.FONT_HERSHEY_SIMPLEX, scale, thick)
+        y = max(th + base + 6, y)
+        cv2.rectangle(frame, (x, y - th - base - 6), (x + tw + 8, y), colour, -1)
+        cv2.putText(
+            frame,
+            label,
+            (x + 4, y - base - 3),
+            cv2.FONT_HERSHEY_SIMPLEX,
+            scale,
+            (16, 16, 16),
+            thick,
+            cv2.LINE_AA,
+        )
+    return frame

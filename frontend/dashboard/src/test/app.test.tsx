@@ -14,6 +14,8 @@ const RESPONSES: Record<string, unknown> = {
     cuda_available: false, cuda_devices: [], selected_backend: 'auto', best_device: 'mps',
   },
   '/api/v1/cameras': [],
+  '/api/v1/zones': [],
+  '/api/v1/alerts': { active: [], recent: [] },
 }
 
 beforeEach(() => {

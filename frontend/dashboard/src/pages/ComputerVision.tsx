@@ -11,6 +11,7 @@ import TextField from '@mui/material/TextField'
 import Typography from '@mui/material/Typography'
 import TrackChangesOutlined from '@mui/icons-material/TrackChangesOutlined'
 import VideocamOutlined from '@mui/icons-material/VideocamOutlined'
+import { useState } from 'react'
 import { Link as RouterLink, useSearchParams } from 'react-router-dom'
 import type { CameraStats } from '../api/types'
 import { CameraView } from '../components/CameraView'
@@ -18,7 +19,10 @@ import { EmptyState } from '../components/EmptyState'
 import { PageHeader } from '../components/PageHeader'
 import { Panel } from '../components/Panel'
 import { StageTimings } from '../components/StageTimings'
+import { ZoneDrawLayer } from '../components/ZoneDrawLayer'
+import { ZonePanel } from '../components/ZonePanel'
 import { useCameras } from '../hooks/useCameras'
+import { useZones } from '../hooks/useZones'
 import { tokens } from '../theme/tokens'
 
 const CLASS_COLOUR: Record<string, string> = { person: '#38BDF8', backpack: '#22C55E', handbag: '#EC5CB6', suitcase: '#FBBF24' }
@@ -33,6 +37,7 @@ function Facts({ stats }: { stats: CameraStats | null }) {
     ['Frames processed', stats ? stats.frames_processed.toLocaleString() : '—'],
     ['Frames skipped', stats ? stats.dropped_frames.toLocaleString() : '—'],
     ['Track IDs so far', stats ? String(stats.unique_track_ids) : '—'],
+    ['Capture to screen', stats?.stage_ms.end_to_end != null ? `${n(stats.stage_ms.end_to_end, 0)} ms` : '—'],
     ['Running for', stats?.uptime_seconds != null ? `${Math.floor(stats.uptime_seconds / 60)}m ${Math.round(stats.uptime_seconds % 60)}s` : '—'],
   ]
   return (
@@ -53,6 +58,11 @@ export function ComputerVision() {
   const camera = cameras.find((c) => c.id === params.get('camera')) ?? cameras[0]
   const stats = camera?.stats ?? null
   const live = stats?.state === 'live'
+  const { zones, refresh: refreshZones } = useZones()
+  const [drawing, setDrawing] = useState(false)
+  const [points, setPoints] = useState<[number, number][]>([])
+  const cameraZones = zones.filter((z) => z.camera_id === camera?.id)
+  const stopDrawing = () => { setDrawing(false); setPoints([]) }
 
   if (!loading && !camera) {
     return (
@@ -71,14 +81,19 @@ export function ComputerVision() {
       <PageHeader title="Computer Vision" purpose="What the detection and tracking pipeline finds, frame by frame."
         action={camera && (
           <TextField select size="small" label="Camera" value={camera.id} sx={{ minWidth: 220 }}
-            onChange={(e) => setParams({ camera: e.target.value })}>
+            onChange={(e) => { stopDrawing(); setParams({ camera: e.target.value }) }}>
             {cameras.map((c) => <MenuItem key={c.id} value={c.id}>{c.name}</MenuItem>)}
           </TextField>
         )} />
       {camera && (
         <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 2fr) minmax(320px, 1fr)' } }}>
           <Panel title={camera.name} subtitle="YOLO26n detection · ByteTrack tracking · boxes, anonymous track IDs and trails" flush>
-            <CameraView camera={camera} rounded={false} />
+            <Box sx={{ position: 'relative' }}>
+              <CameraView camera={camera} rounded={false} />
+              {drawing && stats?.resolution && (
+                <ZoneDrawLayer resolution={stats.resolution} points={points} onAdd={(p) => setPoints((ps) => [...ps, p])} />
+              )}
+            </Box>
             <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', p: 2 }}>
               {Object.keys(CLASS_COLOUR).map((label) => (
                 <Box key={label} sx={{ display: 'inline-flex', alignItems: 'center', gap: 1, px: 1.25, py: 0.5, borderRadius: 1,
@@ -95,6 +110,11 @@ export function ComputerVision() {
           <Box sx={{ display: 'grid', gap: 2, alignContent: 'start', minWidth: 0 }}>
             <Panel title="Pipeline timing" subtitle="Measured on this machine · mean of the last 60 frames">
               <StageTimings stats={live ? stats : null} />
+            </Panel>
+            <Panel title="Zones" subtitle="Areas on this camera's image, counted live">
+              <ZonePanel cameraId={camera.id} zones={cameraZones} drawing={drawing} points={points}
+                canDraw={live && !!stats?.resolution} onStartDrawing={() => { setPoints([]); setDrawing(true) }}
+                onCancel={stopDrawing} onSaved={() => { stopDrawing(); refreshZones() }} />
             </Panel>
             <Panel title="Stream"><Facts stats={stats} /></Panel>
           </Box>

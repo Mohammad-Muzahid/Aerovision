@@ -11,6 +11,16 @@ export function useCameras(intervalMs = 1000) {
   return { ...polled, cameras: polled.data ?? [], refresh }
 }
 
+function mean(values: (number | null | undefined)[]): number | null {
+  const v = values.filter((x): x is number => typeof x === 'number')
+  return v.length ? v.reduce((a, b) => a + b, 0) / v.length : null
+}
+
+function spread(values: (number | null | undefined)[]): number | null {
+  const v = values.filter((x): x is number => typeof x === 'number')
+  return v.length < 2 ? null : (Math.max(...v) - Math.min(...v)) * 1000
+}
+
 /** Totals across cameras that are live right now. Null when nothing is live (shown as a dash, not 0). */
 export function liveTotals(cameras: Camera[]) {
   const live = cameras.filter((c) => c.stats?.state === 'live')
@@ -26,5 +36,8 @@ export function liveTotals(cameras: Camera[]) {
     luggage: sum((c) => (c.stats!.counts.suitcase ?? 0) + (c.stats!.counts.backpack ?? 0) + (c.stats!.counts.handbag ?? 0)),
     fps: sum((c) => c.stats!.processed_fps),
     frameMs: frameMs.reduce((a, b) => a + b, 0) / frameMs.length,
+    delayMs: mean(live.map((c) => c.stats!.stage_ms.end_to_end)),
+    /** how far apart the cameras' newest frames were captured; null with fewer than two live cameras */
+    syncSpreadMs: live.length < 2 ? null : spread(live.map((c) => c.stats!.last_frame_at)),
   }
 }

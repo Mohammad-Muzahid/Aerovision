@@ -14,8 +14,10 @@ from collections.abc import Callable, Sequence
 from dataclasses import asdict, dataclass
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import Any
 
 from backend.config.settings import Settings
+from backend.core.files import load_or_quarantine
 from backend.schemas.health import ComponentState, ComponentStatus
 from cv.analytics.zones import MIN_POINTS, Zone, ZoneAnalyzer, ZoneKind, ZoneStats
 from cv.calibration.homography import Calibration
@@ -137,16 +139,9 @@ class CameraManager:
             self.reid.start()
         self._load_zones()
         self._load_calibrations()
-        if not self._store.is_file():
-            return
-        try:
-            rows = json.loads(self._store.read_text())
-            records = [CameraRecord(**{**r, "kind": SourceKind(r["kind"])}) for r in rows]
-        except (OSError, ValueError, TypeError, KeyError) as exc:
-            log.error(
-                "camera store unreadable, starting empty", extra={"path": str(self._store), "error": str(exc)}
-            )
-            return
+        records = load_or_quarantine(
+            self._store, lambda rows: [CameraRecord(**{**r, "kind": SourceKind(r["kind"])}) for r in rows], []
+        )
         with self._lock:
             for r in records:
                 self._records[r.id] = r
@@ -339,25 +334,20 @@ class CameraManager:
             self._save_calibrations()
 
     def _load_calibrations(self) -> None:
-        if not self._calibration_store.is_file():
-            return
-        try:
-            rows = json.loads(self._calibration_store.read_text())
-            for r in rows:
-                self.floor.set_calibration(
-                    Calibration(
-                        r["camera_id"],
-                        [tuple(p) for p in r["image_points"]],
-                        [tuple(p) for p in r["floor_points"]],
-                        r["homography"],
-                        r["error_m"],
-                    )
+        def parse(rows: list[dict[str, Any]]) -> list[Calibration]:
+            return [
+                Calibration(
+                    r["camera_id"],
+                    [(float(p[0]), float(p[1])) for p in r["image_points"]],
+                    [(float(p[0]), float(p[1])) for p in r["floor_points"]],
+                    r["homography"],
+                    float(r["error_m"]),
                 )
-        except (OSError, ValueError, TypeError, KeyError) as exc:
-            log.error(
-                "calibration store unreadable",
-                extra={"path": str(self._calibration_store), "error": str(exc)},
-            )
+                for r in rows
+            ]
+
+        for cal in load_or_quarantine(self._calibration_store, parse, []):
+            self.floor.set_calibration(cal)
 
     def _save_calibrations(self) -> None:
         _write_json(self._calibration_store, [asdict(c) for c in self.floor.calibrations()])
@@ -401,11 +391,8 @@ class CameraManager:
             analyzer.set_zones([z for z in self._zones.values() if z.camera_id == camera_id])
 
     def _load_zones(self) -> None:
-        if not self._zone_store.is_file():
-            return
-        try:
-            rows = json.loads(self._zone_store.read_text())
-            zones = [
+        def parse(rows: list[dict[str, Any]]) -> list[Zone]:
+            return [
                 Zone(
                     id=r["id"],
                     camera_id=r["camera_id"],
@@ -416,9 +403,8 @@ class CameraManager:
                 )
                 for r in rows
             ]
-        except (OSError, ValueError, TypeError, KeyError) as exc:
-            log.error("zone store unreadable, starting without zones", extra={"error": str(exc)})
-            return
+
+        zones = load_or_quarantine(self._zone_store, parse, [])
         with self._lock:
             self._zones = {z.id: z for z in zones}
 

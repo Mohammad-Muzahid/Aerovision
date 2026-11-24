@@ -1,6 +1,6 @@
 # Security architecture
 
-> Status: Phase 0 implements validated configuration, secure headers, request IDs and secret hygiene.
+> Status: v1.0.0 implements sign-in with roles, signed HttpOnly session cookies, an audit log, owner-only data files, rate-limited sign-in, security headers (HSTS over TLS), face pixelation and history retention. See the table for what remains design.
 > Authentication, RBAC, audit logging and rate limiting arrive in Phase 9.
 
 ## Controls
@@ -17,7 +17,7 @@
 | Audit | Append-only audit log: who, what, when, from where, outcome | Phase 9 |
 | Rate limiting | Per user and per IP, in Redis | Phase 9 |
 | Dependencies | Lockfiles; `pip-audit` and `npm audit` in CI | Done (CI) |
-| Transport | TLS everywhere outside localhost; mTLS between services | Phase 10 |
+| Transport | TLS everywhere outside localhost (`make cert` + `HTTPS=1`, or nginx in `infrastructure/nginx/`); mTLS between services | TLS done (v1.0.0); mTLS not built |
 | Containers | Non-root user, minimal base images | Done (API image) |
 
 ## Roles

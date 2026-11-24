@@ -13,6 +13,7 @@ logger = logging.getLogger("aerovision.http")
 REQUESTS = Counter("aerovision_http_requests_total", "HTTP requests", ["method", "route", "status"])
 LATENCY = Histogram("aerovision_http_request_seconds", "HTTP request latency in seconds", ["method", "route"])
 
+HSTS = "max-age=31536000; includeSubDomains"  # sent only over HTTPS
 SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
     "X-Frame-Options": "DENY",
@@ -49,6 +50,8 @@ async def request_context(request: Request, call_next: Callable[[Request], Await
     LATENCY.labels(request.method, route).observe(elapsed)
     response.headers["X-Request-ID"] = request_id
     response.headers.update(SECURITY_HEADERS)
+    if request.url.scheme == "https":
+        response.headers["Strict-Transport-Security"] = HSTS
     if route not in {"/health", "/metrics"}:
         logger.info(
             "request",

@@ -275,15 +275,20 @@ class CameraPipeline:
             source = self._source_factory(self.spec)
             try:
                 source.open()
-            except OSError as exc:
-                self._fail(str(exc))
+            except Exception as exc:  # any driver error: report it and retry, never end the thread
+                self._fail(str(exc) or type(exc).__name__)
                 self._stop.wait(backoff)
                 backoff = min(backoff * 2, self._max_backoff)
                 continue
             self._source = source
             backoff = 1.0
+            read_error: str | None = None
             while not self._stop.is_set():
-                frame = source.read()
+                try:
+                    frame = source.read()
+                except Exception as exc:  # a driver that raises instead of returning None
+                    read_error = f"{type(exc).__name__}: {exc}"
+                    frame = None
                 if frame is None:
                     break
                 frame = self._fit(frame)
@@ -301,9 +306,12 @@ class CameraPipeline:
             self._source = None
             if not self._stop.is_set():
                 self._fail(
-                    "The video file ended or could not be decoded"
-                    if self.spec.kind is SourceKind.FILE
-                    else "The stream stopped sending frames"
+                    read_error
+                    or (
+                        "The video file ended or could not be decoded"
+                        if self.spec.kind is SourceKind.FILE
+                        else "The stream stopped sending frames"
+                    )
                 )
                 self._reconnected = True
                 self._stop.wait(backoff)

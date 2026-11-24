@@ -5,6 +5,24 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.0] — 2026-11-24 — Phase 10: Hardening
+
+### Added
+- TLS: `make cert` (self-signed for localhost) and `make backend HTTPS=1`; HSTS over HTTPS; the session
+  cookie is Secure over HTTPS. `infrastructure/nginx/aerovision.conf` for exposing the platform with TLS,
+  CSP, request-rate limits and MJPEG-friendly proxying.
+- Failure and recovery tests (`tests/failure/`): camera stream dying and returning, PostgreSQL outage, model
+  server down, damaged data files, damaged users file, audit log across restarts.
+- `make backup` / `make restore` (`scripts/`): data files plus a `pg_dump`; restore keeps the previous data.
+  Drill measured at 1 s each on a small dataset.
+- GitHub Actions workflow (`.github/workflows/ci.yml`) with PostgreSQL and Redis services: lint, types, tests,
+  dashboard build. Not run yet: nothing has been pushed.
+
+### Fixed
+- A camera driver that raised an exception while reading ended that camera's capture thread for good; it now
+  reports the error and reconnects.
+- Damaged data files were overwritten by the next save; they are now moved aside first.
+
 ## [0.10.0] — 2026-11-24 — Phase 9: Incidents, security and privacy
 
 ### Added

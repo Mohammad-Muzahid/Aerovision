@@ -25,6 +25,7 @@ from enum import StrEnum
 from pathlib import Path
 from typing import Any
 
+from backend.core.files import load_or_quarantine
 from streaming.events import Event, EventBus
 
 
@@ -82,18 +83,23 @@ class Incident:
     timeline: list[Entry] = field(default_factory=list)
 
 
+def _parse_all(rows: list[dict[str, Any]]) -> list[Incident]:
+    out = []
+    for raw in rows:
+        raw["timeline"] = [Entry(**e) for e in raw["timeline"]]
+        raw["severity"], raw["status"] = Severity(raw["severity"]), Status(raw["status"])
+        out.append(Incident(**raw))
+    return out
+
+
 class IncidentStore:
     def __init__(self, path: Path, bus: EventBus | None = None) -> None:
         self._path = path
         self._bus = bus
         self._lock = threading.Lock()
         self._items: dict[str, Incident] = {}
-        if path.is_file():
-            for raw in json.loads(path.read_text()):
-                raw["timeline"] = [Entry(**e) for e in raw["timeline"]]
-                raw["severity"], raw["status"] = Severity(raw["severity"]), Status(raw["status"])
-                inc = Incident(**raw)
-                self._items[inc.id] = inc
+        for inc in load_or_quarantine(path, _parse_all, []):
+            self._items[inc.id] = inc
 
     # ── reading ──────────────────────────────────────────────────────────────────────────────────────
     def list(self, status: str | None = None) -> list[Incident]:

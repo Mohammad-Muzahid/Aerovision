@@ -8,6 +8,8 @@ export default defineConfig(({ mode }) => {
   const api = env.AEROVISION_API_URL || 'http://127.0.0.1:8000'
   return {
     plugins: [react()],
+    // the 3D view (three.js, ~0.9 MB) is its own lazily loaded chunk; every other page stays small
+    build: { chunkSizeWarningLimit: 1000 },
     server: {
       port: 5173,
       strictPort: true,

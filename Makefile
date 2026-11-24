@@ -8,7 +8,7 @@ WEB     := frontend/dashboard
 API_HOST ?= 127.0.0.1
 API_PORT ?= 8000
 
-.PHONY: help setup models db ai dev backend frontend test test-python test-web lint format typecheck docker-up docker-down benchmark clean
+.PHONY: help setup models db ai cert backup restore dev backend frontend test test-python test-web lint format typecheck docker-up docker-down benchmark clean
 
 help: ## List the commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -55,8 +55,20 @@ dev: ## Run the API and the dashboard together (Ctrl+C stops both)
 	$(MAKE) --no-print-directory frontend & \
 	wait
 
-backend: ## API only, with auto-reload, on http://$(API_HOST):$(API_PORT)
-	.venv/bin/uvicorn backend.main:app --reload --reload-dir backend --reload-dir cv --reload-dir inference --reload-dir video \
+cert: ## Self-signed TLS certificate for localhost in data/tls (then: make backend HTTPS=1)
+	@mkdir -p data/tls && chmod 700 data/tls
+	openssl req -x509 -newkey rsa:2048 -nodes -days 825 -subj "/CN=localhost" \
+		-addext "subjectAltName=DNS:localhost,IP:127.0.0.1" -keyout data/tls/key.pem -out data/tls/cert.pem 2>/dev/null
+	@chmod 600 data/tls/key.pem && echo "Created data/tls/cert.pem (trust it in Keychain Access to avoid browser warnings)."
+
+backup: ## Copy data/ (config, users, incidents, audit log) and the PostgreSQL history to backups/<time>/
+	@scripts/backup.sh
+
+restore: ## Restore the newest backup (or BACKUP=backups/<time>); stop the API first
+	@scripts/restore.sh $(BACKUP)
+
+backend: ## API only, with auto-reload, on http://$(API_HOST):$(API_PORT) (HTTPS=1 for TLS, needs make cert)
+	.venv/bin/uvicorn backend.main:app $(if $(HTTPS),--ssl-keyfile data/tls/key.pem --ssl-certfile data/tls/cert.pem) --reload --reload-dir backend --reload-dir cv --reload-dir inference --reload-dir video \
 		--timeout-graceful-shutdown 2 --host $(API_HOST) --port $(API_PORT)
 
 frontend: ## Dashboard only, on http://localhost:5173

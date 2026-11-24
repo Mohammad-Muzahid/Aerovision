@@ -24,14 +24,14 @@ copilot that answers questions from live data through tools, never by guessing.
 | 0 | Foundation: structure, environments, health API, dashboard shell, tests, docs | **Done** |
 | 1 | Core CV: video → YOLO → tracking → visualisation (Mac camera, Android phones, video files) | **Done** |
 | 2 | Multi-camera: zones, occupancy and waiting time, alerts, capture timing across cameras | **Done** |
-| 3 | Re-ID: embeddings, matching, cross-camera identity (global track IDs) | Next |
-| 4 | Calibration and 3D: homography, triangulation, spatial view | Planned |
-| 5 | GPU inference architecture: MPS, ONNX, benchmarks, TensorRT interface | Planned |
-| 6 | Kafka and services: events, producers, consumers | Planned |
-| 7 | AI/VLM: copilot, RAG, scene understanding | Planned |
-| 8 | Full enterprise dashboard | Planned |
-| 9 | Observability and security: incidents, RCA, auth, RBAC, audit | Planned |
-| 10 | Production readiness: CI/CD, deployment, benchmarks, failure testing | Planned |
+| 3 | Re-ID: OSNet embeddings, cross-camera anonymous identities, handovers | **Done** |
+| 4 | Calibration and 3D: ground-plane homography, live floor positions, 3D Spatial View | **Done** |
+| 5 | Inference: benchmarks (MPS, CPU, ONNX, Core ML, TensorRT interface), Model Performance | **Done** |
+| 6 | History and events: PostgreSQL, event bus (Redis Streams, Kafka), Analytics | **Done** |
+| 7 | AI: local copilot with tools, runbook RAG, VLM scene review (Ollama) | **Done** |
+| 8 | Settings: detection, Re-ID, alerts, privacy and AI, changed live | **Done** |
+| 9 | Security: sign-in and roles, audit log, incidents, face pixelation, retention | **Done** |
+| 10 | Hardening: TLS, failure and recovery tests, backup and restore, CI workflow | **Done** |
 
 The dashboard only shows real data. Anything a later phase delivers is labelled with that phase, never filled
 with invented numbers.
@@ -51,10 +51,13 @@ All inference goes through one interface, `InferenceBackend` (`inference/base/ba
 
 ## Quick start
 
-Needs Python 3.12, [uv](https://docs.astral.sh/uv/) and Node.js 20+. Docker is needed from Phase 6.
+Needs Python 3.12, [uv](https://docs.astral.sh/uv/) and Node.js 20+. Optional: PostgreSQL (history),
+Ollama (AI copilot), Redis or Kafka (event stream), Docker (containers).
 
 ```bash
-make setup      # Python env (with PyTorch/OpenCV) and dashboard packages
+make setup      # Python env (PyTorch, OpenCV), model weights, dashboard packages
+make db         # optional: local PostgreSQL database for history (needs PostgreSQL installed)
+make ai         # optional: pull the local AI models (needs Ollama: brew install ollama)
 make dev        # API on http://127.0.0.1:8000 and dashboard on http://localhost:5173
 make test       # all tests (Python and dashboard)
 make lint       # ruff, mypy, TypeScript and oxlint
@@ -70,11 +73,19 @@ make lint       # ruff, mypy, TypeScript and oxlint
 | `make lint` | `ruff check`, `mypy` and the dashboard's oxlint and type check |
 | `make format` | `ruff format` and `ruff check --fix` |
 | `make docker-up` / `make docker-down` | Starts / stops PostgreSQL, Redis and Kafka (needs Docker) |
-| `make benchmark` | Inference benchmark (available from Phase 5) |
+| `make models` | Downloads YOLO26s and the OSNet Re-ID weights into `models/` |
+| `make db` | Creates the local PostgreSQL database and sets `AEROVISION_DATABASE_URL` in `.env` |
+| `make ai` | Pulls the local models for the copilot, runbook search and scene review (about 13 GB) |
+| `make benchmark` | Measures every model and backend on this machine (`ARGS="--accuracy"` adds COCO128 AP) |
+| `make cert` | Self-signed TLS certificate for localhost; then `make backend HTTPS=1` |
+| `make backup` / `make restore` | Copies `data/` and the PostgreSQL history to `backups/<time>/`, and back |
 
-API endpoints: `GET /health` (liveness), `GET /ready` (readiness, 503 if a configured dependency is down),
-`GET /metrics` (Prometheus), `GET /api/v1/system/status`, `GET /api/v1/system/hardware`,
-`/api/v1/cameras` (list, add, start, stop, remove, `/{id}/snapshot`, `/{id}/stream`), docs at `/docs`.
+**First start:** the dashboard asks you to create the admin account (only possible on this machine). Add more
+users with roles (viewer, operator, admin) on **Security & Privacy**.
+
+API: `/health`, `/ready`, `/metrics`, and under `/api/v1`: `cameras`, `zones`, `alerts`, `reid`,
+`calibration`, `spatial`, `analytics`, `models`, `ai`, `incidents`, `settings`, `auth`, `security`,
+`system`. Interactive docs at `/docs`. Everything except `/health`, `/ready` and sign-in needs a session.
 
 ## Cameras: this Mac and Android phones
 
@@ -99,8 +110,20 @@ shape. **Flight & Passenger Flow** then shows, per zone: people inside now, aver
 and exits, a level (normal, busy at 80 %, over capacity) and a one-hour occupancy chart.
 
 Alerts are raised from measured state only: a camera that has sent no frames for 10 s, or a zone above its
-capacity for 5 s. They clear themselves 5 s after the condition ends. Limits today: counts and history are
-in memory (PostgreSQL in Phase 6), and a person seen by two cameras is counted by each until Re-ID (Phase 3).
+capacity for 5 s (both adjustable in Settings). They clear themselves 5 s after the condition ends, and each
+one opens an incident that a person resolves with a root cause.
+
+## What else is on the dashboard
+
+- **Re-ID Intelligence:** one anonymous ID per person across cameras, camera-to-camera handovers and times.
+- **3D Spatial View:** calibrate a camera by clicking 4+ matching floor points on its image and on the map;
+  people then appear on the terminal floor in 3D, with trails and a density grid.
+- **Analytics:** history from PostgreSQL: people per zone over days, busiest hours, alerts per day.
+- **Model Performance:** measured speed and accuracy per model and backend, and live per-camera timings.
+- **AI Copilot:** questions answered by a local model from live data and the runbooks, with sources; VLM scene
+  review whose findings an operator must confirm.
+- **Incidents, Settings, Security & Privacy:** lifecycle with root cause; live settings; checks, users,
+  audit log and what data is kept where.
 
 ## Where things are
 

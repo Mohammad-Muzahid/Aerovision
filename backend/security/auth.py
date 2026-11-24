@@ -70,7 +70,18 @@ class UserStore:
     def __init__(self, path: Path) -> None:
         self._path = path
         self._lock = threading.Lock()
-        self._users: dict[str, dict[str, str]] = json.loads(path.read_text()) if path.is_file() else {}
+        self._users: dict[str, dict[str, str]] = {}
+        if path.is_file():
+            # fail closed: starting with no users would let anyone on this machine create a new admin
+            try:
+                self._users = json.loads(path.read_text())
+                if not isinstance(self._users, dict) or not all("hash" in u for u in self._users.values()):
+                    raise ValueError("unexpected shape")
+            except (OSError, ValueError) as exc:
+                raise RuntimeError(
+                    f"{path} is unreadable ({exc}). Restore it from a backup (make restore) or, to reset all "
+                    "users, move it away; the API will not start without it."
+                ) from None
 
     def empty(self) -> bool:
         return not self._users

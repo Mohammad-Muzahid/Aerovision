@@ -50,3 +50,8 @@ benchmarks/results/*
 .DS_Store
 .idea/
 .vscode/
+
+# Backups (Phase 10)
+backups/
+data.before-restore-*/
+data/tls/

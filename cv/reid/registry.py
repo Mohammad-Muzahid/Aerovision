@@ -19,6 +19,7 @@ from __future__ import annotations
 
 import threading
 from collections import Counter, defaultdict, deque
+from collections.abc import Callable
 from dataclasses import dataclass, field
 
 import numpy as np
@@ -94,6 +95,9 @@ class IdentityRegistry:
         self._transits: dict[tuple[str, str], deque[float]] = defaultdict(lambda: deque(maxlen=200))
         self._linked = 0  # tracks matched to an identity that already existed
         self._created = 0
+        # called as on_handover(from_camera, to_camera, transit_seconds) outside the lock (event bus)
+        self.on_handover: Callable[[str, str, float], None] | None = None
+        self._pending: list[tuple[str, str, float]] = []
 
     # ── input ────────────────────────────────────────────────────────────────────────────────────────
     def observe(self, camera_id: str, track_id: int, vector: np.ndarray, now: float) -> int | None:
@@ -114,7 +118,12 @@ class IdentityRegistry:
                     return None
                 track.global_id = self._assign(track, now)
             self._touch(self._identities[track.global_id], track, now)
-            return track.global_id
+            gid = track.global_id
+            pending, self._pending = self._pending, []
+        if self.on_handover is not None:
+            for a, b, seconds in pending:
+                self.on_handover(a, b, seconds)
+        return gid
 
     def seen(self, camera_id: str, track_ids: list[int], now: float) -> None:
         """Marks tracks as still in view (cheap; called every frame, vectors are sampled less often)."""
@@ -209,7 +218,9 @@ class IdentityRegistry:
             if identity.cameras[-1] != track.camera_id:
                 previous = identity.cameras[-1]
                 left = identity.last_camera_seen.get(previous, now)
-                self._transits[(previous, track.camera_id)].append(max(0.0, now - left))
+                transit = max(0.0, now - left)
+                self._transits[(previous, track.camera_id)].append(transit)
+                self._pending.append((previous, track.camera_id, round(transit, 2)))
                 identity.cameras.append(track.camera_id)
             return best_id
         gid = self._next_id

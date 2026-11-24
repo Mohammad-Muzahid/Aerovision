@@ -1,4 +1,4 @@
-import type { Alerts, Camera, CameraCreate, ComponentStatus, CalibrationOut, GpuResponse, HardwareResponse, Pt, Reid, Spatial, HealthResponse, Occupancy, Zone, ZoneIn } from './types'
+import type { Alerts, Camera, CameraCreate, ComponentStatus, BenchRun, CalibrationOut, CurrentModel, GpuResponse, HardwareResponse, History, Pt, Reid, Spatial, HealthResponse, Occupancy, Zone, ZoneIn } from './types'
 
 const BASE = import.meta.env.VITE_API_BASE_URL ?? ''
 
@@ -45,6 +45,10 @@ export const api = {
   health: (s?: AbortSignal) => getJson<HealthResponse>('/health', s),
   systemStatus: (s?: AbortSignal) => getJson<ComponentStatus[]>('/api/v1/system/status', s),
   hardware: (s?: AbortSignal) => getJson<HardwareResponse>('/api/v1/system/hardware', s),
+  currentModel: (s?: AbortSignal) => getJson<CurrentModel>('/api/v1/models/current', s),
+  benchmarks: (s?: AbortSignal) => getJson<BenchRun[]>('/api/v1/models/benchmarks', s),
+  history: (days: number, bucket: string, s?: AbortSignal) =>
+    getJson<History>(`/api/v1/analytics/history?days=${days}&bucket=${bucket}`, s),
   spatial: (s?: AbortSignal) => getJson<Spatial>('/api/v1/spatial', s),
   calibrations: (s?: AbortSignal) => getJson<CalibrationOut[]>('/api/v1/calibration', s),
   saveCalibration: (cameraId: string, image_points: Pt[], floor_points: Pt[]) =>

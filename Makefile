@@ -8,13 +8,13 @@ WEB     := frontend/dashboard
 API_HOST ?= 127.0.0.1
 API_PORT ?= 8000
 
-.PHONY: help setup models dev backend frontend test test-python test-web lint format typecheck docker-up docker-down benchmark clean
+.PHONY: help setup models db dev backend frontend test test-python test-web lint format typecheck docker-up docker-down benchmark clean
 
 help: ## List the commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
 
 setup: ## Create .venv (API, CV extras, dev tools) and install the dashboard's packages
-	$(UV) sync --extra cv
+	$(UV) sync --extra cv --extra bench --extra kafka
 	$(MAKE) --no-print-directory models
 	cd $(WEB) && npm ci
 	@test -f .env || (cp .env.example .env && echo "Created .env from .env.example")
@@ -26,6 +26,14 @@ models: ## Download the model weights (YOLO26s detection, OSNet Re-ID); skips fi
 	@test -f models/reid/osnet_x1_0_msmt17.pth || curl -fL -o models/reid/osnet_x1_0_msmt17.pth \
 		https://huggingface.co/kaiyangzhou/osnet/resolve/main/osnet_x1_0_msmt17_combineall_256x128_amsgrad_ep150_stp60_lr0.0015_b64_fb10_softmax_labelsmooth_flip_jitter.pth
 	@echo "Models ready."
+
+db: ## Create the local PostgreSQL database "aerovision" and point .env at it (history survives restarts)
+	@command -v createdb >/dev/null || { echo "PostgreSQL is not installed: brew install postgresql@16 && brew services start postgresql@16"; exit 1; }
+	@psql -lqt | cut -d'|' -f1 | grep -qw aerovision || createdb aerovision
+	@touch .env
+	@sed -i '' 's|^AEROVISION_DATABASE_URL=$$|AEROVISION_DATABASE_URL=postgresql+psycopg://localhost/aerovision|' .env
+	@grep -q '^AEROVISION_DATABASE_URL=.' .env || echo 'AEROVISION_DATABASE_URL=postgresql+psycopg://localhost/aerovision' >> .env
+	@echo "Database ready. Restart the API (make dev) to start recording history."
 
 dev: ## Run the API and the dashboard together (Ctrl+C stops both)
 	@for port in $(API_PORT) 5173; do \
@@ -69,13 +77,13 @@ format: ## Format and auto-fix Python
 
 docker-up: ## Start PostgreSQL, Redis and Kafka (needs Docker)
 	@command -v docker >/dev/null || { echo "Docker is not installed. See README → Quick start."; exit 1; }
-	docker compose up -d postgres redis kafka
+	docker compose up -d postgres redis kafka kafka-topics
 
 docker-down: ## Stop the local infrastructure
 	docker compose down
 
-benchmark: ## Inference benchmark (Phase 5)
-	@echo "The benchmark framework arrives in Phase 5 (inference/benchmark)."; exit 1
+benchmark: ## Measure models per backend on this machine (ARGS="--accuracy --models yolo26s" to narrow); stop cameras first
+	$(PY) -m inference.benchmark.run $(ARGS)
 
 clean: ## Remove caches and build output
 	rm -rf .pytest_cache .mypy_cache .ruff_cache .coverage htmlcov $(WEB)/dist

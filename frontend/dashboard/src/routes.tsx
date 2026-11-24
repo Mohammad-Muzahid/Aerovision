@@ -1,9 +1,11 @@
 import type { RouteObject } from 'react-router-dom'
 import { NAVIGATION } from './config/navigation'
 import { AppShell } from './layout/AppShell'
+import { Analytics } from './pages/Analytics'
 import { CommandCentre } from './pages/CommandCentre'
 import { ComputerVision } from './pages/ComputerVision'
 import { LiveCameras } from './pages/LiveCameras'
+import { ModelPerformance } from './pages/ModelPerformance'
 import { PassengerFlow } from './pages/PassengerFlow'
 import { PlannedPage } from './pages/PlannedPage'
 import { ReidPage } from './pages/ReidPage'
@@ -17,6 +19,8 @@ const BUILT: Record<string, React.ReactNode> = {
   '/vision': <ComputerVision />,
   '/reid': <ReidPage />,
   '/spatial': <SpatialPage />,
+  '/models': <ModelPerformance />,
+  '/analytics': <Analytics />,
   '/health': <SystemHealth />,
 }
 

@@ -1,6 +1,6 @@
 [project]
 name = "aerovision-3d"
-version = "0.5.0"
+version = "0.7.0"
 description = "AeroVision 3D — Intelligent Airport Multi-Camera Computer Vision & AI Platform"
 readme = "README.md"
 license = "AGPL-3.0-only"
@@ -12,6 +12,9 @@ dependencies = [
     "pydantic-settings>=2.4",
     "prometheus-client>=0.20",
     "numpy>=2.0",
+    "sqlalchemy>=2.0",  # PostgreSQL history (Phase 6); optional at runtime: empty DATABASE_URL keeps memory only
+    "psycopg[binary]>=3.2",
+    "redis>=5.0",  # optional event stream (Redis Streams) when AEROVISION_REDIS_URL is set
 ]
 
 [project.optional-dependencies]
@@ -21,6 +24,15 @@ cv = [
     "opencv-python>=4.10",  # ultralytics needs the full build; the headless one would conflict
     "torch>=2.4",
     "torchvision>=0.19",
+]
+# Kafka event stream (Phase 6), only when AEROVISION_KAFKA_BOOTSTRAP_SERVERS is set
+kafka = ["confluent-kafka>=2.6"]
+# Benchmark exports (Phase 5): ONNX Runtime and Core ML, compared against PyTorch on the same frames.
+bench = [
+    "onnx>=1.17",
+    "onnxruntime>=1.20",
+    "onnxslim>=0.1.50",
+    "coremltools>=8.0; sys_platform == 'darwin'",
 ]
 
 [dependency-groups]
@@ -60,7 +72,7 @@ packages = ["backend", "inference", "cv", "video"]
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["torch", "torch.*", "cv2", "cv2.*", "ultralytics", "ultralytics.*"]
+module = ["torch", "torch.*", "cv2", "cv2.*", "ultralytics", "ultralytics.*", "onnxruntime", "confluent_kafka"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

@@ -5,6 +5,37 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.7.0] — 2026-11-24 — Phase 6: History, events and infrastructure
+
+### Added
+- PostgreSQL history (`backend/repositories/history.py`): alerts, zone occupancy samples, camera state
+  changes and Re-ID handovers, written in batches off the video path. `make db` creates a local database
+  and sets `AEROVISION_DATABASE_URL`. Cleared alerts survive restarts.
+- Event bus (`streaming/events.py`): every event goes to in-process subscribers, Redis Streams
+  (`AEROVISION_REDIS_URL`) and Kafka (`AEROVISION_KAFKA_BOOTSTRAP_SERVERS`, `uv sync --extra kafka`).
+  A transport that fails is counted and logged and never blocks the pipeline.
+- `GET /api/v1/analytics/history` and the Analytics page: people per zone over 24 h / 7 / 30 days,
+  busiest hours (heat grid, local time `AEROVISION_TIMEZONE`), alerts per day, camera-to-camera handovers.
+- System status now checks Database, Redis and Kafka live (healthy / down / not configured).
+- docker-compose: API wired to PostgreSQL, Redis and Kafka, Kafka topics created by `kafka-topics`.
+
+### Tested
+- PostgreSQL 16 (local) and Redis 8 (local) with integration tests. Kafka and the Docker images were
+  not run: neither Kafka nor Docker is installed on the development Mac.
+
+## [0.6.0] — 2026-11-24 — Phase 5: Benchmarks and Model Performance
+
+### Added
+- `make benchmark` (`inference/benchmark/run.py`): YOLO26 n/s/m at 640 and 960 px on PyTorch MPS,
+  PyTorch CPU, ONNX Runtime, Core ML and TensorRT; time per frame (median, p90), FPS and, with
+  `--accuracy`, COCO128 AP50 for the four airport classes. Results in `benchmarks/results/`.
+- First run on this Mac (Apple M5 Pro): YOLO26s at 960 px takes a median 10.9 ms on MPS, 60.1 ms on
+  CPU and 58.2 ms on ONNX Runtime. Core ML export failed with coremltools 9.0 and torch 2.15 (recorded,
+  not hidden). TensorRT skipped: no NVIDIA GPU.
+- `GET /api/v1/models/current`, `/api/v1/models/benchmarks`; Model Performance page with live per-camera
+  timings, latency bars and the full results table.
+- `inference/tensorrt/backend.py`: TensorRT backend that explains why it cannot run without CUDA.
+
 ## [0.5.0] — 2026-11-24 — Phase 4: Calibration and 3D Spatial View
 
 ### Added

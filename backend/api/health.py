@@ -24,7 +24,7 @@ def ready(
     settings: Settings = Depends(get_settings),  # noqa: B008
 ) -> ReadinessResponse:
     """Whether the service can take traffic. 503 when a configured dependency is down."""
-    components = component_statuses(settings, request.app.state.cameras.health())
+    components = component_statuses(settings, request.app.state.cameras.health(), request.app.state)
     ok = is_ready(components)
     if not ok:
         response.status_code = 503

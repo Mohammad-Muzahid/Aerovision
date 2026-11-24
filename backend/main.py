@@ -12,23 +12,47 @@ from backend.api import health, v1
 from backend.config.settings import Settings, get_settings
 from backend.core.logging import configure_logging
 from backend.core.middleware import request_context
+from backend.repositories.history import HistoryStore
 from backend.services.cameras import CameraManager
 from backend.services.monitor import Monitor
+from streaming.events import EventBus
 
 
 def create_app(settings: Settings | None = None, cameras: CameraManager | None = None) -> FastAPI:
     settings = settings or get_settings()
     configure_logging(settings.log_level, settings.log_json)
     manager = cameras or CameraManager(settings)
-    monitor = Monitor(manager)
+    bus = EventBus.from_settings(settings.redis_url, settings.kafka_bootstrap_servers)
+    history = HistoryStore(settings.database_url) if settings.database_url else None
+    if history is not None:
+        bus.subscribe(history.on_event)
+    if manager.reid is not None:
+
+        def on_handover(a: str, b: str, seconds: float) -> None:
+            bus.publish("reid_handover", {"from_camera": a, "to_camera": b, "transit_seconds": seconds})
+
+        manager.reid.registry.on_handover = on_handover
+    monitor = Monitor(manager, bus=bus)
+    log = logging.getLogger("aerovision")
 
     @asynccontextmanager
-    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+    async def lifespan(app: FastAPI) -> AsyncIterator[None]:
+        if history is not None:
+            try:
+                history.start()
+                monitor.preload(history.recent_alerts())
+            except Exception as exc:  # the platform still runs, with history in memory only
+                app.state.history_error = f"{type(exc).__name__}: {str(exc).splitlines()[0]}"[:200]
+                log.error("database unavailable", extra={"error": app.state.history_error})
         manager.load()
         monitor.start()
         yield
         monitor.stop()
         manager.shutdown()
+        if history is not None:
+            history.flush()
+            history.stop()
+        bus.close()
 
     app = FastAPI(
         title=settings.app_name,
@@ -38,6 +62,9 @@ def create_app(settings: Settings | None = None, cameras: CameraManager | None =
     )
     app.state.cameras = manager
     app.state.monitor = monitor
+    app.state.bus = bus
+    app.state.history = history
+    app.state.history_error = None
     app.dependency_overrides[get_settings] = lambda: settings
     app.add_middleware(
         CORSMiddleware,

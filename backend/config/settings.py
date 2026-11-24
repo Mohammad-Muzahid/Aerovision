@@ -63,7 +63,8 @@ class Settings(BaseSettings):
 
     # Infrastructure (introduced in later phases). Empty means "not configured yet", which the
     # readiness check reports honestly instead of pretending the component is healthy.
-    database_url: str = ""
+    database_url: str = ""  # e.g. postgresql+psycopg://localhost/aerovision (`make db` creates it)
+    timezone: str = "Asia/Dubai"  # local time for "busiest hour" and "per day" analytics
     redis_url: str = ""
     kafka_bootstrap_servers: str = ""
 

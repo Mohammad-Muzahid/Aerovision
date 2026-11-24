@@ -13,7 +13,7 @@ router = APIRouter(prefix="/system", tags=["system"])
 
 @router.get("/status", response_model=list[ComponentStatus])
 def status(request: Request, settings: Settings = Depends(get_settings)) -> list[ComponentStatus]:  # noqa: B008
-    return component_statuses(settings, request.app.state.cameras.health())
+    return component_statuses(settings, request.app.state.cameras.health(), request.app.state)
 
 
 @router.get("/hardware", response_model=HardwareResponse)

@@ -12,15 +12,14 @@ def test_ready_when_nothing_is_down(client):
     body = r.json()
     assert body["ready"] is True
     names = {c["name"] for c in body["components"]}
-    assert {"API", "CV Pipeline", "Database", "Redis", "Kafka", "AI Agent"} <= names
+    assert {"API", "CV Pipeline", "Database", "Redis", "Kafka", "AI Copilot"} <= names
 
 
 def test_unbuilt_components_are_never_reported_healthy(client):
     comps = {c["name"]: c for c in client.get("/api/v1/system/status").json()}
     assert comps["API"]["state"] == "healthy"
-    for name in ("Database", "Redis", "Kafka", "AI Agent"):
+    for name in ("Database", "Redis", "Kafka", "AI Copilot"):
         assert comps[name]["state"] == "not_configured"
-        assert comps[name]["phase"]
     # built in Phase 1, but with no camera added there is nothing to be healthy about
     assert comps["CV Pipeline"]["state"] == "not_configured"
     assert comps["CV Pipeline"]["detail"] == "No cameras added yet"

@@ -194,3 +194,52 @@ export interface Spatial {
   cameras: { camera_id: string; error_m: number; coverage: Pt[] }[]
   density: { col: number; row: number; person_seconds: number }[]
 }
+
+export interface BenchRow {
+  model: string
+  format: string
+  image_size: number
+  device: string
+  status: 'ok' | 'skipped' | 'failed'
+  reason?: string
+  frames?: number
+  latency_ms?: { median: number; p90: number; mean: number }
+  fps?: number
+  export_seconds?: number | null
+  accuracy?: { dataset: string; caveat: string; map50: number; classes: Record<string, { ap50: number; recall: number }> }
+}
+
+export interface BenchRun {
+  id: string
+  started_at: string
+  commit: string | null
+  machine: { system: string; machine: string; chip: string | null; torch: string; ultralytics: string; mps: boolean; cuda: boolean }
+  frames: number
+  frame_size: [number, number]
+  note: string
+  runs: BenchRow[]
+}
+
+export interface CurrentModel {
+  detector: string
+  image_size: number
+  person_confidence: number
+  luggage_confidence: number
+  tracker: string
+  reid: string | null
+  reid_threshold: number | null
+  backend_setting: string
+}
+
+export interface History {
+  available: boolean
+  reason?: string
+  timezone?: string
+  days?: number
+  bucket?: string
+  series?: { zone_id: string; zone_name: string; bucket: string; mean: number; peak: number; capacity: number | null; samples: number }[]
+  hour_of_day?: { zone_id: string; zone_name: string; hour: number; mean: number; peak: number }[]
+  alerts_per_day?: { day: string; type: string; count: number }[]
+  handovers?: { from_camera: string; to_camera: string; count: number; mean_transit_seconds: number | null }[]
+  stored?: Record<string, number>
+}

@@ -27,7 +27,7 @@ export interface NavSection {
 }
 
 export const NAVIGATION: NavSection[] = [
-  { path: '/', label: 'Command Centre', icon: DashboardOutlined, group: 'Operations', phase: 'Phase 2',
+  { path: '/', label: 'Command Centre', icon: DashboardOutlined, group: 'Operations', phase: 'Live now',
     purpose: 'What is happening across the terminal right now?',
     shows: ['Live KPIs', 'Terminal map with density and alerts', 'Live alerts', 'Platform status'] },
   { path: '/flow', label: 'Flight & Passenger Flow', icon: FlightTakeoffOutlined, group: 'Operations', phase: 'Live now',
@@ -51,10 +51,10 @@ export const NAVIGATION: NavSection[] = [
   { path: '/copilot', label: 'AI Copilot', icon: ChatOutlined, group: 'Intelligence', phase: 'Phase 7',
     purpose: 'Ask about operations in plain language; answers cite the data they used.',
     shows: ['Grounded answers from platform tools', 'Observed data kept apart from AI interpretation'] },
-  { path: '/analytics', label: 'Analytics', icon: AnalyticsOutlined, group: 'Intelligence', phase: 'Phase 2',
+  { path: '/analytics', label: 'Analytics', icon: AnalyticsOutlined, group: 'Intelligence', phase: 'Live now',
     purpose: 'How do density, queues and flow change over the day and week?',
     shows: ['Trends by zone', 'Peak periods', 'Comparisons between days'] },
-  { path: '/models', label: 'Model Performance', icon: SpeedOutlined, group: 'Intelligence', phase: 'Phase 5',
+  { path: '/models', label: 'Model Performance', icon: SpeedOutlined, group: 'Intelligence', phase: 'Live now',
     purpose: 'How fast and how accurate are the models on this hardware?',
     shows: ['FPS and latency by backend', 'Accuracy metrics', 'Measured benchmark history'] },
   { path: '/health', label: 'System Health', icon: MonitorHeartOutlined, group: 'Platform', phase: 'Live now',

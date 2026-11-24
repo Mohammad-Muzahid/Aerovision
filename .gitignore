@@ -28,8 +28,10 @@ frontend/dashboard/dist/
 data/raw/*
 data/processed/*
 data/synthetic/*
-data/cameras.json
-data/zones.json
+data/*.json
+data/*.db
+data/datasets/
+.ultralytics/
 !data/**/.gitkeep
 models/**/*.pt
 models/**/*.pth

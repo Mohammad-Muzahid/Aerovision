@@ -53,6 +53,13 @@ class Settings(BaseSettings):
     reid_threshold: float = Field(default=0.6, ge=0.3, le=0.95)  # cosine similarity to link two tracks
     reid_ttl_seconds: float = Field(default=1800.0, ge=60.0, le=86400.0)  # forget identities after this
 
+    # AI copilot, RAG and VLM (Phase 7). Local models through Ollama: free, nothing leaves this machine.
+    ai_enabled: bool = True
+    ollama_url: str = "http://127.0.0.1:11434"
+    ai_chat_model: str = "qwen3:14b"
+    ai_embed_model: str = "nomic-embed-text"
+    ai_vision_model: str = "qwen2.5vl:3b"
+
     # Cameras added from the dashboard are remembered in this file (git-ignored: URLs can hold passwords)
     camera_store: str = "data/cameras.json"
     zone_store: str = ""  # empty = zones.json next to the camera store

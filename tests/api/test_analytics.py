@@ -22,3 +22,10 @@ def test_unreachable_database_shows_down_but_api_runs(settings, cameras):
         assert status["Database"]["state"] == "down"
         assert c.get("/api/v1/analytics/history").json()["available"] is False
         assert c.get("/health").status_code == 200
+
+
+def test_ai_endpoints_explain_when_switched_off(client):
+    assert client.get("/api/v1/ai/status").json()["state"] == "off"
+    r = client.post("/api/v1/ai/ask", json={"question": "hi"})
+    assert r.status_code == 503
+    assert client.get("/api/v1/ai/vlm").json() == []

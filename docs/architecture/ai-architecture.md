@@ -1,6 +1,9 @@
 # AI architecture
 
-> Status: design. Implementation in Phase 7.
+> Status: Phase 7 (v0.8.0) implements the copilot (`ai/agents/copilot.py`, read-only tools in
+> `ai/tools/platform.py`), RAG over `docs/` (`ai/rag/index.py`) and VLM scene review (`ai/vlm/describe.py`),
+> all on local models through Ollama (qwen3:14b, nomic-embed-text, qwen2.5vl:3b). No cloud model is used;
+> a Claude provider would need the owner's approval because it costs money.
 
 ## Principles
 

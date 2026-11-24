@@ -3,16 +3,21 @@
 import logging
 from collections.abc import AsyncIterator
 from contextlib import asynccontextmanager
+from pathlib import Path
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 
+from ai.llm import OllamaClient
+from ai.tools.platform import PlatformContext
 from backend import __version__
 from backend.api import health, v1
+from backend.api.v1.models import current as current_model
 from backend.config.settings import Settings, get_settings
 from backend.core.logging import configure_logging
 from backend.core.middleware import request_context
 from backend.repositories.history import HistoryStore
+from backend.services.ai import AiService
 from backend.services.cameras import CameraManager
 from backend.services.monitor import Monitor
 from streaming.events import EventBus
@@ -33,6 +38,15 @@ def create_app(settings: Settings | None = None, cameras: CameraManager | None =
 
         manager.reid.registry.on_handover = on_handover
     monitor = Monitor(manager, bus=bus)
+    copilot: AiService | None = None
+    if settings.ai_enabled:
+        ctx = PlatformContext(
+            manager, monitor, history, None, settings.timezone, lambda: current_model(settings)
+        )
+        llm = OllamaClient(
+            settings.ollama_url, settings.ai_chat_model, settings.ai_embed_model, settings.ai_vision_model
+        )
+        copilot = AiService(llm, ctx, Path(settings.camera_store).with_name("rag_index.npz"))
     log = logging.getLogger("aerovision")
 
     @asynccontextmanager
@@ -46,6 +60,8 @@ def create_app(settings: Settings | None = None, cameras: CameraManager | None =
                 log.error("database unavailable", extra={"error": app.state.history_error})
         manager.load()
         monitor.start()
+        if copilot is not None:
+            copilot.start()
         yield
         monitor.stop()
         manager.shutdown()
@@ -65,6 +81,7 @@ def create_app(settings: Settings | None = None, cameras: CameraManager | None =
     app.state.bus = bus
     app.state.history = history
     app.state.history_error = None
+    app.state.copilot = copilot
     app.dependency_overrides[get_settings] = lambda: settings
     app.add_middleware(
         CORSMiddleware,

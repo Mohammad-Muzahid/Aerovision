@@ -5,6 +5,25 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.8.0] — 2026-11-24 — Phase 7: AI copilot, RAG and VLM (local)
+
+### Added
+- AI Copilot page: questions answered by a local model (qwen3:14b via Ollama) that may only state what
+  read-only tools return (cameras, zones, alerts, Re-ID, floor, stored history, model performance) or what
+  the runbooks say. Every answer lists its sources. At most 4 rounds of tool calls.
+- RAG: `docs/**/*.md` split by heading and embedded with nomic-embed-text, cached in `data/rag_index.npz`.
+  Five new runbooks in `docs/operations/runbooks/` (camera offline, zone over capacity, slow pipeline,
+  Re-ID mismatch, calibration).
+- VLM scene review: a camera still goes to qwen2.5vl:3b; summary and findings are stored as "needs review"
+  and an operator confirms or dismisses them. Never raised as alerts automatically.
+- `make ai` pulls the models; `make dev` starts Ollama if it is installed and not running.
+- API: `/api/v1/ai/status`, `/ai/ask`, `/ai/vlm/{camera_id}`, `/ai/vlm`, `/ai/vlm/{id}/review`.
+
+### Measured
+- Copilot answers in 3.7 s (one tool call) and 5.4 s (runbook search) on the M5 Pro; VLM scene review 5.5 s.
+- The 3B vision model is not reliable: on the sample stream it described a street scene as an airport
+  terminal. That is why every finding needs review.
+
 ## [0.7.0] — 2026-11-24 — Phase 6: History, events and infrastructure
 
 ### Added

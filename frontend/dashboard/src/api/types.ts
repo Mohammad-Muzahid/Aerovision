@@ -243,3 +243,31 @@ export interface History {
   handovers?: { from_camera: string; to_camera: string; count: number; mean_transit_seconds: number | null }[]
   stored?: Record<string, number>
 }
+
+export interface AiStatus {
+  state: 'off' | 'starting' | 'ready' | 'unavailable'
+  problem: string | null
+  provider?: string
+  chat_model?: string
+  embed_model?: string
+  vision_model?: string
+  runbook_files?: number
+  runbook_sections?: number
+}
+
+export interface Citation { kind: 'tool' | 'runbook'; name: string; detail: string }
+export interface CopilotAnswer { answer: string; citations: Citation[]; model: string; seconds: number; rounds: number }
+
+export interface VlmObservation {
+  id: string
+  camera_id: string
+  camera_name: string
+  at: string
+  summary: string
+  people_estimate: number | null
+  findings: { what: string; concern: boolean }[]
+  model: string
+  seconds: number
+  review: 'needs_review' | 'confirmed' | 'dismissed'
+  raw_ok: boolean
+}

@@ -1,6 +1,6 @@
 from fastapi import APIRouter
 
-from backend.api.v1 import analytics, cameras, models, reid, spatial, system, zones
+from backend.api.v1 import ai, analytics, cameras, models, reid, spatial, system, zones
 
 router = APIRouter(prefix="/api/v1")
 router.include_router(system.router)
@@ -10,3 +10,4 @@ router.include_router(reid.router)
 router.include_router(spatial.router)
 router.include_router(models.router)
 router.include_router(analytics.router)
+router.include_router(ai.router)

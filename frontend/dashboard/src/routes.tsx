@@ -3,6 +3,7 @@ import { NAVIGATION } from './config/navigation'
 import { AppShell } from './layout/AppShell'
 import { Analytics } from './pages/Analytics'
 import { CommandCentre } from './pages/CommandCentre'
+import { CopilotPage } from './pages/CopilotPage'
 import { ComputerVision } from './pages/ComputerVision'
 import { LiveCameras } from './pages/LiveCameras'
 import { ModelPerformance } from './pages/ModelPerformance'
@@ -21,6 +22,7 @@ const BUILT: Record<string, React.ReactNode> = {
   '/spatial': <SpatialPage />,
   '/models': <ModelPerformance />,
   '/analytics': <Analytics />,
+  '/copilot': <CopilotPage />,
   '/health': <SystemHealth />,
 }
 

@@ -8,7 +8,7 @@ WEB     := frontend/dashboard
 API_HOST ?= 127.0.0.1
 API_PORT ?= 8000
 
-.PHONY: help setup models db dev backend frontend test test-python test-web lint format typecheck docker-up docker-down benchmark clean
+.PHONY: help setup models db ai dev backend frontend test test-python test-web lint format typecheck docker-up docker-down benchmark clean
 
 help: ## List the commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -35,6 +35,13 @@ db: ## Create the local PostgreSQL database "aerovision" and point .env at it (h
 	@grep -q '^AEROVISION_DATABASE_URL=.' .env || echo 'AEROVISION_DATABASE_URL=postgresql+psycopg://localhost/aerovision' >> .env
 	@echo "Database ready. Restart the API (make dev) to start recording history."
 
+ai: ## Pull the local AI models (Ollama): chat qwen3:14b, embeddings, vision qwen2.5vl:3b (~13 GB once)
+	@command -v ollama >/dev/null || { echo "Ollama is not installed: brew install ollama"; exit 1; }
+	@curl -s -m 2 http://127.0.0.1:11434/api/tags >/dev/null || (ollama serve >/dev/null 2>&1 &) ; sleep 2
+	ollama pull qwen3:14b
+	ollama pull nomic-embed-text
+	ollama pull qwen2.5vl:3b
+
 dev: ## Run the API and the dashboard together (Ctrl+C stops both)
 	@for port in $(API_PORT) 5173; do \
 	  if lsof -nP -iTCP:$$port -sTCP:LISTEN >/dev/null 2>&1; then \
@@ -42,6 +49,8 @@ dev: ## Run the API and the dashboard together (Ctrl+C stops both)
 	    echo "  lsof -nP -iTCP:$$port -sTCP:LISTEN    # shows the process; then: kill <PID>"; exit 1; fi; \
 	done
 	@trap 'kill 0' INT TERM; \
+	if command -v ollama >/dev/null && ! curl -s -m 1 http://127.0.0.1:11434/api/tags >/dev/null; then \
+	  echo "Starting Ollama for the AI copilot"; ollama serve >/dev/null 2>&1 & fi; \
 	$(MAKE) --no-print-directory backend & \
 	$(MAKE) --no-print-directory frontend & \
 	wait

@@ -61,3 +61,40 @@ async def request_context(request: Request, call_next: Callable[[Request], Await
             },
         )
     return response
+
+
+async def access_control(request: Request, call_next: Callable[[Request], Awaitable[Response]]) -> Response:
+    """Sign-in and roles (``backend.security.auth.required_role``) plus the audit log for every change."""
+    from fastapi.responses import JSONResponse  # noqa: PLC0415
+
+    from backend.security.auth import COOKIE, RANK, required_role  # noqa: PLC0415
+
+    state = request.app.state
+    if not getattr(state, "auth_enabled", False):
+        request.state.session = None
+        return await call_next(request)
+    session = state.sessions.read(request.cookies.get(COOKIE))
+    if session is not None and state.users.role_of(session.username) is None:
+        session = None  # user removed since the cookie was issued
+    if session is not None:
+        live_role = state.users.role_of(session.username)
+        if live_role != session.role:  # role changed since sign-in: use the current one
+            from dataclasses import replace  # noqa: PLC0415
+
+            session = replace(session, role=live_role)
+    request.state.session = session
+    needed = required_role(request.method, request.url.path)
+    if needed is not None:
+        if session is None:
+            return JSONResponse({"detail": "Sign in first"}, status_code=401)
+        if RANK[session.role] < RANK[needed]:
+            return JSONResponse({"detail": f"Needs the {needed.value} role"}, status_code=403)
+    response = await call_next(request)
+    if request.method not in {"GET", "HEAD", "OPTIONS"} and not request.url.path.startswith("/api/v1/auth/"):
+        state.audit.record(
+            session.username if session else "anonymous",
+            f"{request.method} {route_template(request)}",
+            request.url.path,
+            {"status": response.status_code},
+        )
+    return response

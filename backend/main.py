@@ -15,10 +15,13 @@ from backend.api import health, v1
 from backend.api.v1.models import current as current_model
 from backend.config.settings import Settings, get_settings
 from backend.core.logging import configure_logging
-from backend.core.middleware import request_context
+from backend.core.middleware import access_control, request_context
 from backend.repositories.history import HistoryStore
+from backend.security.audit import AuditLog
+from backend.security.auth import Sessions, UserStore
 from backend.services.ai import AiService
 from backend.services.cameras import CameraManager
+from backend.services.incidents import IncidentStore
 from backend.services.monitor import Monitor
 from backend.services.runtime_settings import RuntimeSettings
 from streaming.events import EventBus
@@ -49,6 +52,12 @@ def create_app(settings: Settings | None = None, cameras: CameraManager | None =
         )
         copilot = AiService(llm, ctx, Path(settings.camera_store).with_name("rag_index.npz"))
     log = logging.getLogger("aerovision")
+    data_dir = Path(settings.camera_store).parent
+    audit = AuditLog(data_dir / "audit.log")
+    incidents = IncidentStore(data_dir / "incidents.json", bus)
+    bus.subscribe(incidents.on_event)
+    if history is not None:
+        history.retention_days = lambda: settings.history_retention_days
     runtime = RuntimeSettings(
         settings, monitor, manager, Path(settings.camera_store).with_name("settings.json")
     )
@@ -89,6 +98,11 @@ def create_app(settings: Settings | None = None, cameras: CameraManager | None =
     app.state.history_error = None
     app.state.copilot = copilot
     app.state.runtime_settings = runtime
+    app.state.audit = audit
+    app.state.incidents = incidents
+    app.state.auth_enabled = settings.auth_enabled
+    app.state.users = UserStore(data_dir / "users.json")
+    app.state.sessions = Sessions(data_dir / "secret.key", settings.session_secret)
     app.dependency_overrides[get_settings] = lambda: settings
     app.add_middleware(
         CORSMiddleware,
@@ -96,6 +110,7 @@ def create_app(settings: Settings | None = None, cameras: CameraManager | None =
         allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE"],
         allow_headers=["*"],
     )
+    app.middleware("http")(access_control)
     app.middleware("http")(request_context)
     app.include_router(health.router)
     app.include_router(v1.router)

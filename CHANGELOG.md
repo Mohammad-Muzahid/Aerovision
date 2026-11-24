@@ -5,6 +5,23 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.10.0] — 2026-11-24 — Phase 9: Incidents, security and privacy
+
+### Added
+- Sign-in with roles (viewer, operator, admin) for every API call and video stream. Users in
+  `data/users.json` (scrypt hashes, owner-only); HMAC-signed session cookie (HttpOnly, SameSite=Strict,
+  12 h). The first admin is created from the dashboard, only on this machine. Failed sign-ins are rate
+  limited (5 per 5 minutes per user and address). The last admin cannot be removed or demoted.
+- Audit log (`data/audit.log`, owner-only): every change with user, route and status, and every sign-in
+  attempt. Request bodies are never logged.
+- Incidents: open → acknowledged → resolved (root cause required) → closed, with owner, notes and timeline.
+  Alerts open incidents automatically (one per source; repeats and clears go on its timeline); confirmed VLM
+  findings and operators can open them too. Stored in `data/incidents.json`, published on the event bus.
+- Privacy: heads pixelated in the live video and VLM stills (on by default); PostgreSQL history deleted after
+  `history_retention_days` (30 by default) every hour.
+- Security & Privacy page (admins): live checks, data inventory with file permissions, what is never
+  stored, users and roles, audit log. Incidents page with queue, details and lifecycle actions.
+
 ## [0.9.0] — 2026-11-24 — Phase 8: Settings
 
 ### Added

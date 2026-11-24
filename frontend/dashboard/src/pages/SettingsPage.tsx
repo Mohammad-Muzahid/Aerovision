@@ -123,6 +123,17 @@ export function SettingsPage() {
             </Field>
           ))}
         </Panel>
+        <Panel title="Privacy">
+          <Field label="Pixelate faces" help="Heads are pixelated in the live view and in stills sent to the VLM">
+            <TextField select size="small" value={draft.privacy_blur ? 'on' : 'off'} onChange={(e) => set('privacy_blur', e.target.value === 'on')}>
+              <MenuItem value="on">On (recommended)</MenuItem><MenuItem value="off">Off</MenuItem>
+            </TextField>
+          </Field>
+          <Field label="Keep history for" help="Stored counts older than this are deleted every hour">
+            <TextField size="small" type="number" value={draft.history_retention_days} onChange={(e) => set('history_retention_days', Number(e.target.value))}
+              slotProps={{ htmlInput: { min: 1, max: 3650 }, input: { endAdornment: <Typography variant="caption" color="text.secondary">days</Typography> } }} />
+          </Field>
+        </Panel>
         <Panel title="Region and AI">
           <Field label="Time zone" help="Used for busiest hours and alerts per day (IANA name)">
             <TextField size="small" fullWidth value={draft.timezone} onChange={(e) => set('timezone', e.target.value)} />

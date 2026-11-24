@@ -16,6 +16,7 @@ const RESPONSES: Record<string, unknown> = {
   '/api/v1/cameras': [],
   '/api/v1/zones': [],
   '/api/v1/alerts': { active: [], recent: [] },
+  '/api/v1/incidents': { counts: { active: 0, critical_active: 0, total: 0 }, incidents: [] },
 }
 
 beforeEach(() => {
@@ -49,10 +50,10 @@ describe('dashboard shell', () => {
     expect(within(fps).getByText('Live Cameras')).toBeInTheDocument()
   })
 
-  it('explains planned sections instead of showing fake data', () => {
+  it('shows an empty incident queue rather than invented incidents', async () => {
     renderAt('/incidents')
     expect(screen.getByRole('heading', { level: 1, name: 'Incidents' })).toBeInTheDocument()
-    expect(screen.getByText('Not connected yet')).toBeInTheDocument()
+    expect(await screen.findByText('No active incidents')).toBeInTheDocument()
   })
 
   it('3D Spatial View explains when the browser cannot draw 3D', () => {

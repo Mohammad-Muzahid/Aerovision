@@ -15,6 +15,7 @@ def settings(tmp_path) -> Settings:
         camera_store=str(tmp_path / "cameras.json"),
         reid_enabled=False,
         ai_enabled=False,  # tests that need the copilot use a fake model
+        auth_enabled=False,  # tests/api/test_auth.py switches it on
         _env_file=None,
     )
 

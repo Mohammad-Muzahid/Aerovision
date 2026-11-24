@@ -43,9 +43,12 @@ def update(changes: dict[str, Any], request: Request) -> dict[str, Any]:
         first = exc.errors()[0]
         field = ".".join(str(p) for p in first["loc"])
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_CONTENT, f"{field}: {first['msg']}") from None
-    audit = getattr(request.app.state, "audit", None)
-    if audit is not None and changed:
-        audit.record("operator", "settings.update", ", ".join(changed), {k: getattr(cfg, k) for k in changed})
+    session = getattr(request.state, "session", None)
+    if changed:
+        request.app.state.audit.record(
+            session.username if session else "local", "settings.update", ", ".join(changed),
+            {k: getattr(cfg, k) for k in changed},
+        )  # fmt: skip
     return {
         "values": cfg.model_dump(),
         "changed": changed,

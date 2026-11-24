@@ -75,3 +75,21 @@ def test_api_reports_database_healthy_and_serves_history(settings, cameras, stor
         body = c.get("/api/v1/analytics/history?days=1").json()
         assert body["available"] is True
         assert body["timezone"] == "Asia/Dubai"
+
+
+def test_purge_deletes_rows_older_than_retention(store):
+    from sqlalchemy import insert
+
+    from backend.repositories.history import occupancy
+
+    old = datetime.now(UTC) - timedelta(days=40)
+    with store.engine.begin() as c:
+        c.execute(insert(occupancy).values(zone_id="z", zone_name="Z", camera_id="c", at=old, people=1))
+        c.execute(
+            insert(occupancy).values(
+                zone_id="z", zone_name="Z", camera_id="c", at=datetime.now(UTC), people=2
+            )
+        )
+    store.retention_days = lambda: 30
+    assert store.purge() == 1
+    assert store.counts()["zone_occupancy"] == 1

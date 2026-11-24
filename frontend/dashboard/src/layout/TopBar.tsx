@@ -1,8 +1,11 @@
 import Box from '@mui/material/Box'
+import Button from '@mui/material/Button'
 import Chip from '@mui/material/Chip'
 import Typography from '@mui/material/Typography'
 import { useEffect, useState } from 'react'
+import { api } from '../api/client'
 import { StatusPill } from '../components/StatusPill'
+import { useAuth } from '../hooks/authContext'
 import { useSystemStatus } from '../hooks/systemStatusContext'
 import { tokens } from '../theme/tokens'
 
@@ -21,6 +24,7 @@ const time = (d: Date, timeZone?: string) =>
 export function TopBar() {
   const now = useClock()
   const { health } = useSystemStatus()
+  const { me, refresh } = useAuth()
   const apiState = health.error ? 'down' : health.data ? 'healthy' : 'checking'
   return (
     <Box component="header" sx={{ height: 60, display: 'flex', alignItems: 'center', gap: 2, px: 3, borderBottom: 1,
@@ -35,6 +39,12 @@ export function TopBar() {
             <Typography variant="caption" sx={{ fontFamily: tokens.fontMono, color: tokens.textFaint }}>{Math.round(health.ms)} ms</Typography>
           )}
         </Box>
+        {me?.auth && me.authenticated && (
+          <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+            <Typography variant="caption" color="text.secondary">{me.username} · {me.role}</Typography>
+            <Button size="small" color="inherit" onClick={async () => { await api.logout(); refresh() }}>Sign out</Button>
+          </Box>
+        )}
         <Box sx={{ textAlign: 'right' }} aria-label="Clock">
           <Typography sx={{ fontFamily: tokens.fontMono, fontSize: 14, fontWeight: 500 }}>{time(now)}</Typography>
           <Typography sx={{ fontFamily: tokens.fontMono, fontSize: 10.5, color: tokens.textFaint }}>{time(now, 'UTC')} UTC</Typography>

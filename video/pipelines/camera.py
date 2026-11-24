@@ -146,7 +146,9 @@ class CameraPipeline:
         zones: ZoneAnalyzer | None = None,
         reid: ReidSink | None = None,
         floor: FloorSink | None = None,
+        privacy: Callable[[], bool] | None = None,
     ) -> None:
+        self._privacy = privacy  # returns True when heads must be pixelated in the shown video
         self._floor = floor
         self.zones = zones or ZoneAnalyzer()
         self._reid = reid
@@ -355,7 +357,12 @@ class CameraPipeline:
         if self._floor is not None:
             self._floor.update(self.camera_id, detections, size, labels, now)
         t0 = time.perf_counter()
-        drawn = draw_zones(annotate(frame, detections, trails, labels), self.zones.overlay())
+        shown = frame
+        if self._privacy is not None and self._privacy():
+            from cv.common.privacy import blur_heads  # noqa: PLC0415
+
+            shown = blur_heads(frame.copy(), detections)
+        drawn = draw_zones(annotate(shown, detections, trails, labels), self.zones.overlay())
         t1 = time.perf_counter()
         ok, buf = cv2.imencode(".jpg", drawn, [cv2.IMWRITE_JPEG_QUALITY, self._jpeg_quality])
         t2 = time.perf_counter()

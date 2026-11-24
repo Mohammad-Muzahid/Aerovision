@@ -161,7 +161,17 @@ export function CopilotPage() {
                         <Button size="small" onClick={async () => { await api.review(o.id, 'confirmed'); setRefresh((n) => n + 1) }}>Confirm</Button>
                         <Button size="small" color="inherit" onClick={async () => { await api.review(o.id, 'dismissed'); setRefresh((n) => n + 1) }}>Dismiss</Button>
                       </>
-                    ) : <Chip size="small" label={o.review === 'confirmed' ? 'Confirmed by operator' : 'Dismissed'} variant="outlined" />}
+                    ) : (
+                      <>
+                        <Chip size="small" label={o.review === 'confirmed' ? 'Confirmed by operator' : 'Dismissed'} variant="outlined" />
+                        {o.review === 'confirmed' && (
+                          <Button size="small" onClick={async () => {
+                            try { const inc = await api.incidentFromVlm(o.id); setVlmError(null); window.location.assign(`/incidents#${inc.id}`) }
+                            catch (e) { setVlmError(e instanceof Error ? e.message : String(e)) }
+                          }}>Open incident</Button>
+                        )}
+                      </>
+                    )}
                   </Box>
                 </Box>
               ))}

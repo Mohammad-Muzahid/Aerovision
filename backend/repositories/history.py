@@ -14,6 +14,8 @@ from __future__ import annotations
 import logging
 import queue
 import threading
+import time
+from collections.abc import Callable
 from datetime import UTC, datetime, timedelta
 from typing import Any
 
@@ -28,6 +30,7 @@ from sqlalchemy import (
     Table,
     Text,
     create_engine,
+    delete,
     func,
     insert,
     select,
@@ -40,6 +43,7 @@ from streaming.events import Event
 
 log = logging.getLogger("aerovision.history")
 SCHEMA_VERSION = 1
+PURGE_EVERY_SECONDS = 3600
 
 metadata = MetaData()
 
@@ -91,24 +95,6 @@ handovers = Table(
     Column("transit_seconds", Float),
 )
 
-incidents = Table(
-    "incidents",
-    metadata,
-    Column("id", String(40), primary_key=True),
-    Column("data", Text, nullable=False),  # the incident as JSON (Phase 9 owns its shape)
-    Column("updated_at", DateTime(timezone=True), nullable=False, index=True),
-)
-
-audit_log = Table(
-    "audit_log",
-    metadata,
-    Column("pk", Integer, primary_key=True, autoincrement=True),
-    Column("at", DateTime(timezone=True), nullable=False, index=True),
-    Column("actor", String(80), nullable=False),
-    Column("action", String(80), nullable=False),
-    Column("target", Text),
-    Column("detail", Text),
-)
 
 Index("ix_occupancy_zone_at", occupancy.c.zone_id, occupancy.c.at)
 
@@ -129,6 +115,9 @@ class HistoryStore:
         self.written = 0
         self.dropped = 0
         self.last_error: str | None = None
+        self.retention_days: Callable[[], int] = lambda: 30
+        self.purged = 0
+        self._last_purge = 0.0
 
     # ── lifecycle ────────────────────────────────────────────────────────────────────────────────────
     def start(self) -> None:
@@ -168,8 +157,25 @@ class HistoryStore:
             self._stop.wait(0.02)
         self._stop.wait(0.05)
 
+    def purge(self) -> int:
+        """Deletes rows older than the retention period. Returns how many went."""
+        cutoff = datetime.now(UTC) - timedelta(days=self.retention_days())
+        deleted = 0
+        with self.engine.begin() as c:
+            for table, col in ((occupancy, occupancy.c.at), (camera_states, camera_states.c.at),
+                               (handovers, handovers.c.at), (alerts, alerts.c.raised_at)):  # fmt: skip
+                deleted += c.execute(delete(table).where(col < cutoff)).rowcount or 0
+        self.purged += deleted
+        return deleted
+
     def _run(self) -> None:
         while not self._stop.is_set() or not self._queue.empty():
+            if time.monotonic() - self._last_purge > PURGE_EVERY_SECONDS:
+                self._last_purge = time.monotonic()
+                try:
+                    self.purge()
+                except Exception:
+                    log.exception("history purge failed")
             try:
                 batch = [self._queue.get(timeout=0.5)]
             except queue.Empty:

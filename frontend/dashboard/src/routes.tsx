@@ -10,6 +10,8 @@ import { ModelPerformance } from './pages/ModelPerformance'
 import { PassengerFlow } from './pages/PassengerFlow'
 import { PlannedPage } from './pages/PlannedPage'
 import { ReidPage } from './pages/ReidPage'
+import { IncidentsPage } from './pages/IncidentsPage'
+import { SecurityPage } from './pages/SecurityPage'
 import { SettingsPage } from './pages/SettingsPage'
 import { SpatialPage } from './pages/SpatialPage'
 import { SystemHealth } from './pages/SystemHealth'
@@ -25,6 +27,8 @@ const BUILT: Record<string, React.ReactNode> = {
   '/analytics': <Analytics />,
   '/copilot': <CopilotPage />,
   '/settings': <SettingsPage />,
+  '/incidents': <IncidentsPage />,
+  '/security': <SecurityPage />,
   '/health': <SystemHealth />,
 }
 

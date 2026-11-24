@@ -39,6 +39,8 @@ class RuntimeConfig(BaseModel):
     timezone: str
     ai_chat_model: str = Field(min_length=1, max_length=80, pattern=r"^[\w.:\-/]+$")
     ai_vision_model: str = Field(min_length=1, max_length=80, pattern=r"^[\w.:\-/]+$")
+    privacy_blur: bool
+    history_retention_days: int = Field(ge=1, le=3650)
 
     @field_validator("model_weights")
     @classmethod
@@ -72,11 +74,12 @@ class RuntimeSettings:
     def current(self) -> RuntimeConfig:
         s, m = self._settings, self._monitor
         return RuntimeConfig.model_construct(
-            model_weights=s.model_weights, detection_image_size=s.detection_image_size,
+            model_weights=s.model_weights, detection_image_size=s.detection_image_size,  # type: ignore[arg-type]
             detection_confidence=s.detection_confidence, luggage_confidence=s.luggage_confidence,
             reid_threshold=s.reid_threshold, camera_offline_after=m._offline_after,
             over_capacity_after=m._over_after, clear_after=m._clear_after, timezone=s.timezone,
-            ai_chat_model=s.ai_chat_model, ai_vision_model=s.ai_vision_model,
+            ai_chat_model=s.ai_chat_model, ai_vision_model=s.ai_vision_model, privacy_blur=s.privacy_blur,
+            history_retention_days=s.history_retention_days,
         )  # fmt: skip
 
     def load(self) -> None:
@@ -99,7 +102,8 @@ class RuntimeSettings:
 
     def _apply(self, cfg: RuntimeConfig, restart: bool) -> None:
         s = self._settings
-        for name in (*DETECTION_FIELDS, "reid_threshold", "timezone", "ai_chat_model", "ai_vision_model"):
+        live = ("reid_threshold", "timezone", "ai_chat_model", "ai_vision_model", "privacy_blur")
+        for name in (*DETECTION_FIELDS, *live, "history_retention_days"):
             setattr(s, name, getattr(cfg, name))
         self._monitor._offline_after = cfg.camera_offline_after
         self._monitor._over_after = cfg.over_capacity_after

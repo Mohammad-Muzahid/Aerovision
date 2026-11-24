@@ -384,6 +384,7 @@ class CameraManager:
             zones=self._analyzer(record.id),
             reid=self.reid,
             floor=self.floor,
+            privacy=lambda: self._settings.privacy_blur,
         )
         self._pipelines[record.id] = pipeline
         pipeline.start()

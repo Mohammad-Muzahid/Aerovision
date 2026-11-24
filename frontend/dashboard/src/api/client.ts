@@ -1,4 +1,4 @@
-import type { RuntimeValues, SettingsResponse, AiStatus, CopilotAnswer, VlmObservation, Alerts, Camera, CameraCreate, ComponentStatus, BenchRun, CalibrationOut, CurrentModel, GpuResponse, HardwareResponse, History, Pt, Reid, Spatial, HealthResponse, Occupancy, Zone, ZoneIn } from './types'
+import type { AuditEntry, Incident, Incidents, IncidentSeverity, IncidentStatus, SecurityOverview, UserRow, RuntimeValues, SettingsResponse, AiStatus, CopilotAnswer, VlmObservation, Alerts, Camera, CameraCreate, ComponentStatus, BenchRun, CalibrationOut, CurrentModel, GpuResponse, HardwareResponse, History, Pt, Reid, Spatial, HealthResponse, Occupancy, Zone, ZoneIn } from './types'
 
 const BASE = import.meta.env.VITE_API_BASE_URL ?? ''
 
@@ -15,17 +15,19 @@ export async function getJson<T>(path: string, signal?: AbortSignal): Promise<{ 
   const start = performance.now()
   const res = await fetch(`${BASE}${path}`, { signal, headers: { Accept: 'application/json' } })
   const ms = performance.now() - start
+  if (res.status === 401 && !path.startsWith('/api/v1/auth/')) window.dispatchEvent(new Event('aerovision:signed-out'))
   if (!res.ok) throw new ApiError(res.status, `${path} answered ${res.status}`)
   return { data: (await res.json()) as T, ms }
 }
 
 /** POST/DELETE helper. FastAPI error bodies carry a `detail` that is shown to the user as is. */
-async function send<T>(method: 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<T> {
+export async function send<T>(method: 'POST' | 'PUT' | 'DELETE', path: string, body?: unknown): Promise<T> {
   const res = await fetch(`${BASE}${path}`, {
     method,
     headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
     body: body === undefined ? undefined : JSON.stringify(body),
   })
+  if (res.status === 401 && !path.startsWith('/api/v1/auth/')) window.dispatchEvent(new Event('aerovision:signed-out'))
   if (!res.ok) {
     let message = `${method} ${path} answered ${res.status}`
     try {
@@ -59,6 +61,24 @@ export const api = {
   settings: (s?: AbortSignal) => getJson<SettingsResponse>('/api/v1/settings', s),
   saveSettings: (changes: Partial<RuntimeValues>) =>
     send<{ values: RuntimeValues; changed: string[]; cameras_restarted: boolean }>('PUT', '/api/v1/settings', changes),
+  me: (s?: AbortSignal) => getJson<import('../hooks/authContext').Me>('/api/v1/auth/me', s),
+  setup: (username: string, password: string) => send<{ username: string; role: string }>('POST', '/api/v1/auth/setup', { username, password }),
+  login: (username: string, password: string) => send<{ username: string; role: string }>('POST', '/api/v1/auth/login', { username, password }),
+  logout: () => send<{ ok: boolean }>('POST', '/api/v1/auth/logout'),
+  incidents: (s?: AbortSignal) => getJson<Incidents>('/api/v1/incidents', s),
+  createIncident: (body: { title: string; severity: IncidentSeverity; note?: string; camera_id?: string; zone_id?: string }) =>
+    send<Incident>('POST', '/api/v1/incidents', body),
+  incidentFromVlm: (obsId: string) => send<Incident>('POST', `/api/v1/incidents/from-vlm/${obsId}`),
+  setIncidentStatus: (id: string, status: IncidentStatus, note = '', root_cause = '') =>
+    send<Incident>('POST', `/api/v1/incidents/${id}/status`, { status, note, root_cause }),
+  assignIncident: (id: string, owner: string) => send<Incident>('POST', `/api/v1/incidents/${id}/assign`, { owner }),
+  noteIncident: (id: string, text: string) => send<Incident>('POST', `/api/v1/incidents/${id}/notes`, { text }),
+  securityOverview: (s?: AbortSignal) => getJson<SecurityOverview>('/api/v1/security/overview', s),
+  audit: (s?: AbortSignal) => getJson<AuditEntry[]>('/api/v1/security/audit?limit=200', s),
+  users: (s?: AbortSignal) => getJson<UserRow[]>('/api/v1/auth/users', s),
+  addUser: (username: string, password: string, role: UserRow['role']) => send<UserRow>('POST', '/api/v1/auth/users', { username, password, role }),
+  setUserRole: (username: string, role: UserRow['role']) => send<UserRow>('PUT', `/api/v1/auth/users/${username}`, { role }),
+  removeUser: (username: string) => send<void>('DELETE', `/api/v1/auth/users/${username}`),
   spatial: (s?: AbortSignal) => getJson<Spatial>('/api/v1/spatial', s),
   calibrations: (s?: AbortSignal) => getJson<CalibrationOut[]>('/api/v1/calibration', s),
   saveCalibration: (cameraId: string, image_points: Pt[], floor_points: Pt[]) =>

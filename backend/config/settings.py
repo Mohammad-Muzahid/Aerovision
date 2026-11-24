@@ -60,6 +60,14 @@ class Settings(BaseSettings):
     ai_embed_model: str = "nomic-embed-text"
     ai_vision_model: str = "qwen2.5vl:3b"
 
+    # Privacy and security (Phase 9)
+    privacy_blur: bool = True  # pixelate heads in the shown video and VLM stills
+    history_retention_days: int = Field(
+        default=30, ge=1, le=3650
+    )  # PostgreSQL rows older than this are deleted
+    auth_enabled: bool = True  # sign-in and roles; only tests switch it off
+    session_secret: str = ""  # empty: a random key in data/secret.key
+
     # Cameras added from the dashboard are remembered in this file (git-ignored: URLs can hold passwords)
     camera_store: str = "data/cameras.json"
     zone_store: str = ""  # empty = zones.json next to the camera store

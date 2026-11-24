@@ -284,6 +284,8 @@ export interface RuntimeValues {
   timezone: string
   ai_chat_model: string
   ai_vision_model: string
+  privacy_blur: boolean
+  history_retention_days: number
 }
 
 export interface SettingsResponse {
@@ -291,3 +293,32 @@ export interface SettingsResponse {
   options: { model_weights: string[]; detection_image_size: number[] }
   fixed: Record<string, string | number | boolean>
 }
+
+export type IncidentStatus = 'open' | 'acknowledged' | 'resolved' | 'closed'
+export type IncidentSeverity = 'low' | 'medium' | 'high' | 'critical'
+export interface Incident {
+  id: string
+  title: string
+  severity: IncidentSeverity
+  status: IncidentStatus
+  source: 'alert' | 'vlm' | 'manual'
+  source_id: string
+  created_at: string
+  updated_at: string
+  owner: string
+  root_cause: string
+  evidence: Record<string, string>
+  timeline: { at: string; actor: string; action: string; note: string }[]
+}
+export interface Incidents { counts: { active: number; critical_active: number; total: number }; incidents: Incident[] }
+
+export interface SecurityOverview {
+  checks: { name: string; ok: boolean; detail: string }[]
+  files: { file: string; bytes: number; mode: string; private: boolean }[]
+  database: { configured: boolean; rows: Record<string, number> | null; retention_days: number; purged: number }
+  memory_only: { what: string; kept: string; count: number | null }[]
+  never_stored: string[]
+  users: number | null
+}
+export interface AuditEntry { at: string; actor: string; action: string; target: string; detail: unknown }
+export interface UserRow { username: string; role: 'viewer' | 'operator' | 'admin'; created_at: string }

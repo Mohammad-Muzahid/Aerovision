@@ -66,9 +66,15 @@ class OpenCVSource(VideoSource):
                 )
                 return f"Could not open camera {self.spec.target}.{hint}"
             case SourceKind.STREAM:
+                hint = (
+                    " Phone apps use a self-signed certificate that cannot be verified: use the same address "
+                    "with http:// instead."
+                    if self.spec.target.lower().startswith("https://")
+                    else ""
+                )
                 return (
                     f"Could not connect to {self.spec.display_target}. Check the phone's camera app is "
-                    "streaming and that the phone and this computer are on the same Wi-Fi."
+                    f"streaming and that the phone and this computer are on the same Wi-Fi.{hint}"
                 )
             case SourceKind.FILE:
                 return f"Could not read video file {self.spec.target}"

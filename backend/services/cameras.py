@@ -139,8 +139,11 @@ class CameraManager:
             self.reid.start()
         self._load_zones()
         self._load_calibrations()
+        no_records: builtins.list[CameraRecord] = []
         records = load_or_quarantine(
-            self._store, lambda rows: [CameraRecord(**{**r, "kind": SourceKind(r["kind"])}) for r in rows], []
+            self._store,
+            lambda rows: [CameraRecord(**{**r, "kind": SourceKind(r["kind"])}) for r in rows],
+            no_records,
         )
         with self._lock:
             for r in records:
@@ -346,7 +349,8 @@ class CameraManager:
                 for r in rows
             ]
 
-        for cal in load_or_quarantine(self._calibration_store, parse, []):
+        no_cals: builtins.list[Calibration] = []
+        for cal in load_or_quarantine(self._calibration_store, parse, no_cals):
             self.floor.set_calibration(cal)
 
     def _save_calibrations(self) -> None:
@@ -404,7 +408,8 @@ class CameraManager:
                 for r in rows
             ]
 
-        zones = load_or_quarantine(self._zone_store, parse, [])
+        no_zones: builtins.list[Zone] = []
+        zones = load_or_quarantine(self._zone_store, parse, no_zones)
         with self._lock:
             self._zones = {z.id: z for z in zones}
 

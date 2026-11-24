@@ -98,7 +98,8 @@ class IncidentStore:
         self._bus = bus
         self._lock = threading.Lock()
         self._items: dict[str, Incident] = {}
-        for inc in load_or_quarantine(path, _parse_all, []):
+        empty: list[Incident] = []
+        for inc in load_or_quarantine(path, _parse_all, empty):
             self._items[inc.id] = inc
 
     # ── reading ──────────────────────────────────────────────────────────────────────────────────────

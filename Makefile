@@ -19,6 +19,11 @@ setup: ## Create .venv (API, CV extras, dev tools) and install the dashboard's p
 	@test -f .env || (cp .env.example .env && echo "Created .env from .env.example")
 
 dev: ## Run the API and the dashboard together (Ctrl+C stops both)
+	@for port in $(API_PORT) 5173; do \
+	  if lsof -nP -iTCP:$$port -sTCP:LISTEN >/dev/null 2>&1; then \
+	    echo "Port $$port is already in use (AeroVision may already be running). Stop it first:"; \
+	    echo "  lsof -nP -iTCP:$$port -sTCP:LISTEN    # shows the process; then: kill <PID>"; exit 1; fi; \
+	done
 	@trap 'kill 0' INT TERM; \
 	$(MAKE) --no-print-directory backend & \
 	$(MAKE) --no-print-directory frontend & \

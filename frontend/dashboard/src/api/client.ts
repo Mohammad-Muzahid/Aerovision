@@ -1,4 +1,4 @@
-import type { AiStatus, CopilotAnswer, VlmObservation, Alerts, Camera, CameraCreate, ComponentStatus, BenchRun, CalibrationOut, CurrentModel, GpuResponse, HardwareResponse, History, Pt, Reid, Spatial, HealthResponse, Occupancy, Zone, ZoneIn } from './types'
+import type { RuntimeValues, SettingsResponse, AiStatus, CopilotAnswer, VlmObservation, Alerts, Camera, CameraCreate, ComponentStatus, BenchRun, CalibrationOut, CurrentModel, GpuResponse, HardwareResponse, History, Pt, Reid, Spatial, HealthResponse, Occupancy, Zone, ZoneIn } from './types'
 
 const BASE = import.meta.env.VITE_API_BASE_URL ?? ''
 
@@ -56,6 +56,9 @@ export const api = {
   observations: (s?: AbortSignal) => getJson<VlmObservation[]>('/api/v1/ai/vlm', s),
   review: (id: string, decision: 'confirmed' | 'dismissed') =>
     send<VlmObservation>('POST', `/api/v1/ai/vlm/${id}/review`, { decision }),
+  settings: (s?: AbortSignal) => getJson<SettingsResponse>('/api/v1/settings', s),
+  saveSettings: (changes: Partial<RuntimeValues>) =>
+    send<{ values: RuntimeValues; changed: string[]; cameras_restarted: boolean }>('PUT', '/api/v1/settings', changes),
   spatial: (s?: AbortSignal) => getJson<Spatial>('/api/v1/spatial', s),
   calibrations: (s?: AbortSignal) => getJson<CalibrationOut[]>('/api/v1/calibration', s),
   saveCalibration: (cameraId: string, image_points: Pt[], floor_points: Pt[]) =>

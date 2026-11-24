@@ -1,0 +1,122 @@
+"""Settings an operator may change from the dashboard while the platform runs (Phase 8).
+
+Only a safe subset is editable: model choice and thresholds, Re-ID link threshold, alert timings, local time
+zone and the local AI models. Each change is validated, applied at once, saved to ``data/settings.json``
+(owner-only) and re-applied on the next start over the values from ``.env``. Infrastructure, secrets and file
+paths stay in ``.env``: they cannot be changed from a browser.
+
+Detection changes restart the live cameras (a few seconds without video); everything else applies without
+interruption.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import os
+from pathlib import Path
+from typing import Any, Literal
+from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
+
+from pydantic import BaseModel, Field, field_validator
+
+from backend.config.settings import Settings
+
+log = logging.getLogger("aerovision.settings")
+MODELS_DIR = Path("models/detection")
+DETECTION_FIELDS = {"model_weights", "detection_image_size", "detection_confidence", "luggage_confidence"}
+
+
+class RuntimeConfig(BaseModel):
+    model_weights: str
+    detection_image_size: Literal[640, 800, 960, 1280]
+    detection_confidence: float = Field(ge=0.05, le=0.95)
+    luggage_confidence: float = Field(ge=0.05, le=0.95)
+    reid_threshold: float = Field(ge=0.3, le=0.95)
+    camera_offline_after: float = Field(ge=3, le=300)
+    over_capacity_after: float = Field(ge=1, le=300)
+    clear_after: float = Field(ge=0, le=120)
+    timezone: str
+    ai_chat_model: str = Field(min_length=1, max_length=80, pattern=r"^[\w.:\-/]+$")
+    ai_vision_model: str = Field(min_length=1, max_length=80, pattern=r"^[\w.:\-/]+$")
+
+    @field_validator("model_weights")
+    @classmethod
+    def _weights_exist(cls, v: str) -> str:
+        if v not in available_models():
+            raise ValueError(f"{v} is not in {MODELS_DIR} (run `make models` or download it first)")
+        return v
+
+    @field_validator("timezone")
+    @classmethod
+    def _timezone(cls, v: str) -> str:
+        try:
+            ZoneInfo(v)
+        except (ZoneInfoNotFoundError, ValueError):
+            raise ValueError(f"Unknown time zone {v}") from None
+        return v
+
+
+def available_models() -> list[str]:
+    return sorted(str(p) for p in MODELS_DIR.glob("*.pt"))
+
+
+class RuntimeSettings:
+    def __init__(self, settings: Settings, monitor: Any, cameras: Any, store: Path) -> None:
+        self._settings = settings
+        self._monitor = monitor
+        self._cameras = cameras
+        self._store = store
+        self.copilot: Any = None  # backend.services.ai.AiService, set by the app when AI is on
+
+    def current(self) -> RuntimeConfig:
+        s, m = self._settings, self._monitor
+        return RuntimeConfig.model_construct(
+            model_weights=s.model_weights, detection_image_size=s.detection_image_size,
+            detection_confidence=s.detection_confidence, luggage_confidence=s.luggage_confidence,
+            reid_threshold=s.reid_threshold, camera_offline_after=m._offline_after,
+            over_capacity_after=m._over_after, clear_after=m._clear_after, timezone=s.timezone,
+            ai_chat_model=s.ai_chat_model, ai_vision_model=s.ai_vision_model,
+        )  # fmt: skip
+
+    def load(self) -> None:
+        if not self._store.is_file():
+            return
+        try:
+            saved = {**self.current().model_dump(), **json.loads(self._store.read_text())}
+            self._apply(RuntimeConfig.model_validate(saved), restart=False)
+        except (OSError, ValueError) as exc:
+            log.error("saved settings ignored", extra={"path": str(self._store), "error": str(exc)})
+
+    def update(self, changes: dict[str, Any]) -> tuple[RuntimeConfig, list[str]]:
+        """Validates and applies ``changes``. Returns the new config and the names of fields that changed."""
+        before = self.current().model_dump()
+        new = RuntimeConfig.model_validate({**before, **changes})
+        changed = [k for k, v in new.model_dump().items() if before[k] != v]
+        self._apply(new, restart=bool(DETECTION_FIELDS & set(changed)))
+        self._save(new)
+        return new, changed
+
+    def _apply(self, cfg: RuntimeConfig, restart: bool) -> None:
+        s = self._settings
+        for name in (*DETECTION_FIELDS, "reid_threshold", "timezone", "ai_chat_model", "ai_vision_model"):
+            setattr(s, name, getattr(cfg, name))
+        self._monitor._offline_after = cfg.camera_offline_after
+        self._monitor._over_after = cfg.over_capacity_after
+        self._monitor._clear_after = cfg.clear_after
+        if self._cameras.reid is not None:
+            self._cameras.reid.registry.threshold = cfg.reid_threshold
+        copilot = self.copilot
+        if copilot is not None:
+            copilot.llm.chat_model, copilot.llm.vision_model = cfg.ai_chat_model, cfg.ai_vision_model
+            copilot.copilot.ctx.timezone = cfg.timezone
+        if restart:
+            self._cameras.restart_live()
+
+    def _save(self, cfg: RuntimeConfig) -> None:
+        self._store.parent.mkdir(parents=True, exist_ok=True)
+        tmp = self._store.with_suffix(".tmp")
+        fd = os.open(tmp, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600)
+        with os.fdopen(fd, "w") as f:
+            f.write(json.dumps(cfg.model_dump(), indent=2) + "\n")
+        tmp.replace(self._store)

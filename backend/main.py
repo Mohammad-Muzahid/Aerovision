@@ -20,10 +20,11 @@ from backend.repositories.history import HistoryStore
 from backend.services.ai import AiService
 from backend.services.cameras import CameraManager
 from backend.services.monitor import Monitor
+from backend.services.runtime_settings import RuntimeSettings
 from streaming.events import EventBus
 
 
-def create_app(settings: Settings | None = None, cameras: CameraManager | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, cameras: CameraManager | None = None) -> FastAPI:  # noqa: PLR0915
     settings = settings or get_settings()
     configure_logging(settings.log_level, settings.log_json)
     manager = cameras or CameraManager(settings)
@@ -48,6 +49,10 @@ def create_app(settings: Settings | None = None, cameras: CameraManager | None =
         )
         copilot = AiService(llm, ctx, Path(settings.camera_store).with_name("rag_index.npz"))
     log = logging.getLogger("aerovision")
+    runtime = RuntimeSettings(
+        settings, monitor, manager, Path(settings.camera_store).with_name("settings.json")
+    )
+    runtime.copilot = copilot
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -58,6 +63,7 @@ def create_app(settings: Settings | None = None, cameras: CameraManager | None =
             except Exception as exc:  # the platform still runs, with history in memory only
                 app.state.history_error = f"{type(exc).__name__}: {str(exc).splitlines()[0]}"[:200]
                 log.error("database unavailable", extra={"error": app.state.history_error})
+        runtime.load()
         manager.load()
         monitor.start()
         if copilot is not None:
@@ -82,6 +88,7 @@ def create_app(settings: Settings | None = None, cameras: CameraManager | None =
     app.state.history = history
     app.state.history_error = None
     app.state.copilot = copilot
+    app.state.runtime_settings = runtime
     app.dependency_overrides[get_settings] = lambda: settings
     app.add_middleware(
         CORSMiddleware,

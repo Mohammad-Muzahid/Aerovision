@@ -205,6 +205,26 @@ class CameraManager:
         if self.reid is not None:
             self.reid.forget_camera(camera_id)
 
+    def restart_live(self) -> None:
+        """Restarts every running camera so a new detector setting takes effect (runs in the background)."""
+        with self._lock:
+            running = list(self._pipelines.items())
+            for camera_id, _ in running:
+                del self._pipelines[camera_id]
+
+        def restart() -> None:
+            for _, p in running:
+                p.stop(wait=False)
+            for _, p in running:
+                p.join(timeout=5.0)
+            with self._lock:
+                for camera_id, _ in running:
+                    record = self._records.get(camera_id)
+                    if record is not None and record.enabled:
+                        self._start_pipeline(record)
+
+        threading.Thread(target=restart, name="restart-cameras", daemon=True).start()
+
     def set_enabled(self, camera_id: str, enabled: bool) -> CameraRecord:
         with self._lock:
             record = self._get(camera_id)

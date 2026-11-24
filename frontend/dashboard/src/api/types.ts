@@ -271,3 +271,23 @@ export interface VlmObservation {
   review: 'needs_review' | 'confirmed' | 'dismissed'
   raw_ok: boolean
 }
+
+export interface RuntimeValues {
+  model_weights: string
+  detection_image_size: number
+  detection_confidence: number
+  luggage_confidence: number
+  reid_threshold: number
+  camera_offline_after: number
+  over_capacity_after: number
+  clear_after: number
+  timezone: string
+  ai_chat_model: string
+  ai_vision_model: string
+}
+
+export interface SettingsResponse {
+  values: RuntimeValues
+  options: { model_weights: string[]; detection_image_size: number[] }
+  fixed: Record<string, string | number | boolean>
+}

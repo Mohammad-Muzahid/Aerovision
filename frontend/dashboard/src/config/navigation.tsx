@@ -63,7 +63,7 @@ export const NAVIGATION: NavSection[] = [
   { path: '/security', label: 'Security & Privacy', icon: PolicyOutlined, group: 'Platform', phase: 'Phase 9',
     purpose: 'Who accessed what, and how is personal data protected?',
     shows: ['Audit log', 'Roles and access', 'Retention and anonymisation controls'] },
-  { path: '/settings', label: 'Settings', icon: SettingsOutlined, group: 'Platform', phase: 'Phase 8',
+  { path: '/settings', label: 'Settings', icon: SettingsOutlined, group: 'Platform', phase: 'Live now',
     purpose: 'Cameras, zones, thresholds and inference backend.',
     shows: ['Camera registry', 'Zone thresholds', 'Backend selection'] },
 ]

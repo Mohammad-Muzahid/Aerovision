@@ -5,6 +5,15 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.9.0] — 2026-11-24 — Phase 8: Settings
+
+### Added
+- Settings page and `GET/PUT /api/v1/settings`: detection model, input size, people and luggage confidence,
+  Re-ID link threshold, alert timings, time zone and local AI models, changed while the platform runs.
+  Validated (model file must exist, IANA time zone, safe model names), applied at once, saved to
+  `data/settings.json` (owner-only) and re-applied on start. Detection changes restart live cameras.
+- Infrastructure, secrets and paths stay in `.env` and are shown read-only.
+
 ## [0.8.0] — 2026-11-24 — Phase 7: AI copilot, RAG and VLM (local)
 
 ### Added

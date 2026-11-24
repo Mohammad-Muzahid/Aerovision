@@ -1,0 +1,53 @@
+"""Application settings, loaded from environment variables (prefix ``AEROVISION_``) and an optional ``.env``.
+
+Every tunable value lives here so nothing is hard-coded in the application code. See ``.env.example``.
+"""
+
+from enum import StrEnum
+from functools import lru_cache
+
+from pydantic import Field
+from pydantic_settings import BaseSettings, SettingsConfigDict
+
+
+class Environment(StrEnum):
+    DEVELOPMENT = "development"
+    TEST = "test"
+    STAGING = "staging"
+    PRODUCTION = "production"
+
+
+class InferenceBackendName(StrEnum):
+    """Which inference backend the pipeline uses; ``auto`` picks the best one this machine supports."""
+
+    AUTO = "auto"
+    CPU = "cpu"
+    MPS = "mps"
+    ONNX = "onnx"
+    TENSORRT = "tensorrt"
+
+
+class Settings(BaseSettings):
+    model_config = SettingsConfigDict(env_prefix="AEROVISION_", env_file=".env", extra="ignore")
+
+    app_name: str = "AeroVision 3D"
+    environment: Environment = Environment.DEVELOPMENT
+    log_level: str = Field(default="INFO", pattern="^(DEBUG|INFO|WARNING|ERROR|CRITICAL)$")
+    log_json: bool = True
+
+    api_host: str = "127.0.0.1"
+    api_port: int = Field(default=8000, ge=1, le=65535)
+    cors_origins: list[str] = ["http://localhost:5173", "http://127.0.0.1:5173"]
+
+    inference_backend: InferenceBackendName = InferenceBackendName.AUTO
+
+    # Infrastructure (introduced in later phases). Empty means "not configured yet", which the
+    # readiness check reports honestly instead of pretending the component is healthy.
+    database_url: str = ""
+    redis_url: str = ""
+    kafka_bootstrap_servers: str = ""
+
+
+@lru_cache
+def get_settings() -> Settings:
+    return Settings()

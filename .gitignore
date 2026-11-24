@@ -1,0 +1,48 @@
+# Python
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+.coverage
+coverage.xml
+htmlcov/
+*.egg-info/
+dist/
+build/
+
+# Node
+node_modules/
+frontend/dashboard/dist/
+*.tsbuildinfo
+
+# Secrets and local settings: commit .env.example only
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# Data, models and results: large files never go into git (see each folder's README)
+data/raw/*
+data/processed/*
+data/synthetic/*
+!data/**/.gitkeep
+models/**/*.pt
+models/**/*.pth
+models/**/*.onnx
+models/**/*.engine
+models/**/*.plan
+models/**/*.safetensors
+models/**/*.mlpackage
+benchmarks/results/*
+!benchmarks/results/.gitkeep
+*.mp4
+*.avi
+*.mkv
+
+# OS / editors
+.DS_Store
+.idea/
+.vscode/

@@ -1,0 +1,16 @@
+import type { RouteObject } from 'react-router-dom'
+import { NAVIGATION } from './config/navigation'
+import { AppShell } from './layout/AppShell'
+import { CommandCentre } from './pages/CommandCentre'
+import { PlannedPage } from './pages/PlannedPage'
+import { SystemHealth } from './pages/SystemHealth'
+
+const BUILT: Record<string, React.ReactNode> = { '/': <CommandCentre />, '/health': <SystemHealth /> }
+
+/** One route per navigation section; sections not built yet render their planned page. */
+export const routes: RouteObject[] = [
+  {
+    element: <AppShell />,
+    children: NAVIGATION.map((s) => ({ path: s.path, element: BUILT[s.path] ?? <PlannedPage section={s} /> })),
+  },
+]

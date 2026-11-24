@@ -1,6 +1,6 @@
 # Computer vision pipeline
 
-> Status: design. Implementation starts in Phase 1.
+> Status: Phase 1 implemented: capture → YOLO26n detection → ByteTrack → overlay → MJPEG, one pipeline per camera (`video/pipelines/camera.py`). Batching across cameras, Kafka events and zones follow in Phases 2, 5 and 6.
 
 ```text
 Video source ─► Frame ingestion ─► Preprocessing ─► Detection ─► Tracking ─► Re-ID

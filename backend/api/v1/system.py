@@ -1,6 +1,6 @@
 """System information for the dashboard: component status and the compute hardware actually present."""
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Request
 
 from backend.config.settings import Settings, get_settings
 from backend.schemas.health import ComponentStatus, HardwareResponse
@@ -11,8 +11,8 @@ router = APIRouter(prefix="/system", tags=["system"])
 
 
 @router.get("/status", response_model=list[ComponentStatus])
-def status(settings: Settings = Depends(get_settings)) -> list[ComponentStatus]:  # noqa: B008
-    return component_statuses(settings)
+def status(request: Request, settings: Settings = Depends(get_settings)) -> list[ComponentStatus]:  # noqa: B008
+    return component_statuses(settings, request.app.state.cameras.health())
 
 
 @router.get("/hardware", response_model=HardwareResponse)

@@ -1,9 +1,9 @@
 [project]
 name = "aerovision-3d"
-version = "0.1.0"
+version = "0.2.0"
 description = "AeroVision 3D — Intelligent Airport Multi-Camera Computer Vision & AI Platform"
 readme = "README.md"
-license = "MIT"
+license = "AGPL-3.0-only"
 requires-python = ">=3.12,<3.13"
 dependencies = [
     "fastapi>=0.115",
@@ -11,13 +11,14 @@ dependencies = [
     "pydantic>=2.8",
     "pydantic-settings>=2.4",
     "prometheus-client>=0.20",
+    "numpy>=2.0",
 ]
 
 [project.optional-dependencies]
 # Computer vision stack (Phase 1+). Kept optional so the API and dashboard install in seconds.
 cv = [
-    "numpy>=2.0",
-    "opencv-python-headless>=4.10",
+    "ultralytics>=8.3",  # AGPL-3.0 (see LICENSE)
+    "opencv-python>=4.10",  # ultralytics needs the full build; the headless one would conflict
     "torch>=2.4",
     "torchvision>=0.19",
 ]
@@ -47,19 +48,19 @@ extend-exclude = ["frontend", "data", "models", "benchmarks"]
 
 [tool.ruff.lint]
 select = ["E", "F", "W", "I", "B", "UP", "N", "S", "SIM", "RUF", "PL", "ANN"]
-ignore = ["PLR0913", "ANN401"]
+ignore = ["PLR0913", "PLR0917", "ANN401"]
 
 [tool.ruff.lint.per-file-ignores]
-"tests/**" = ["S101", "ANN", "PLR2004"]
+"tests/**" = ["S101", "ANN", "PLR2004", "PLC0415"]
 
 [tool.mypy]
 python_version = "3.12"
 strict = true
-packages = ["backend", "inference"]
+packages = ["backend", "inference", "cv", "video"]
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["torch", "torch.*"]
+module = ["torch", "torch.*", "cv2", "cv2.*", "ultralytics", "ultralytics.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]
@@ -70,7 +71,8 @@ filterwarnings = ["ignore:Using `httpx` with `starlette.testclient`"]
 markers = [
     "integration: needs running infrastructure (PostgreSQL, Redis, Kafka)",
     "gpu: needs a hardware accelerator (MPS or CUDA)",
+    "model: runs a real model (needs the cv extra and downloaded weights)",
 ]
 
 [tool.coverage.run]
-source = ["backend", "inference"]
+source = ["backend", "inference", "cv", "video"]

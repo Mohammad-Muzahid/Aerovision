@@ -22,8 +22,8 @@ copilot that answers questions from live data through tools, never by guessing.
 | Phase | Scope | State |
 |---|---|---|
 | 0 | Foundation: structure, environments, health API, dashboard shell, tests, docs | **Done** |
-| 1 | Core CV: video → YOLO → tracking → visualisation | Next |
-| 2 | Multi-camera: registry, streams, global track IDs | Planned |
+| 1 | Core CV: video → YOLO → tracking → visualisation (Mac camera, Android phones, video files) | **Done** |
+| 2 | Multi-camera: synchronisation, zones, global track IDs | Next |
 | 3 | Re-ID: embeddings, matching, cross-camera identity | Planned |
 | 4 | Calibration and 3D: homography, triangulation, spatial view | Planned |
 | 5 | GPU inference architecture: MPS, ONNX, benchmarks, TensorRT interface | Planned |
@@ -57,7 +57,7 @@ Needs Python 3.12, [uv](https://docs.astral.sh/uv/) and Node.js 20+. Docker is n
 make setup      # Python env (with PyTorch/OpenCV) and dashboard packages
 make dev        # API on http://127.0.0.1:8000 and dashboard on http://localhost:5173
 make test       # all tests (Python and dashboard)
-make lint       # ruff, mypy and ESLint
+make lint       # ruff, mypy, TypeScript and oxlint
 ```
 
 | Command | What it does |
@@ -67,13 +67,29 @@ make lint       # ruff, mypy and ESLint
 | `make backend` | API only, with auto-reload (`uvicorn backend.main:app`) |
 | `make frontend` | Dashboard only (Vite dev server) |
 | `make test` | `pytest` with coverage, then the dashboard tests (Vitest) |
-| `make lint` | `ruff check`, `mypy` and the dashboard's ESLint and type check |
+| `make lint` | `ruff check`, `mypy` and the dashboard's oxlint and type check |
 | `make format` | `ruff format` and `ruff check --fix` |
 | `make docker-up` / `make docker-down` | Starts / stops PostgreSQL, Redis and Kafka (needs Docker) |
 | `make benchmark` | Inference benchmark (available from Phase 5) |
 
 API endpoints: `GET /health` (liveness), `GET /ready` (readiness, 503 if a configured dependency is down),
-`GET /metrics` (Prometheus), `GET /api/v1/system/status`, `GET /api/v1/system/hardware`, docs at `/docs`.
+`GET /metrics` (Prometheus), `GET /api/v1/system/status`, `GET /api/v1/system/hardware`,
+`/api/v1/cameras` (list, add, start, stop, remove, `/{id}/snapshot`, `/{id}/stream`), docs at `/docs`.
+
+## Cameras: this Mac and Android phones
+
+Open **Live Cameras → Add camera** in the dashboard.
+
+- **This computer:** choose the built-in camera. macOS asks once for camera permission for the app that runs
+  the API (for example Terminal). If it was refused: System Settings → Privacy & Security → Camera, switch the
+  app on, then restart `make dev`.
+- **Android phone:** put the phone on the same Wi-Fi as the Mac, install **IP Webcam** (or **DroidCam**) from
+  the Play Store, start its server, and type the phone's IP address (the app shows it, e.g. `192.168.1.23`).
+  The dashboard builds the address (`http://<ip>:8080/video` for IP Webcam, `http://<ip>:4747/video` for
+  DroidCam). Keep the phone plugged in and the app in the foreground.
+- **Video file:** a path to an `.mp4`/`.mov` on this computer; it plays in a loop.
+
+Frames are processed in memory and never written to disk. Track IDs are anonymous and per camera.
 
 ## Where things are
 
@@ -116,4 +132,5 @@ See [docs/security/responsible-ai.md](docs/security/responsible-ai.md).
 
 ## Licence
 
-MIT. See [LICENSE](LICENSE). Third-party models and datasets keep their own licences (listed in `models/README.md`).
+AGPL-3.0 (GNU Affero General Public License v3), because it builds on Ultralytics YOLO, which is AGPL-3.0.
+See [LICENSE](LICENSE). Third-party models and datasets keep their own licences (listed in `models/README.md`).

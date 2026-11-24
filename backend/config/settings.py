@@ -41,6 +41,17 @@ class Settings(BaseSettings):
 
     inference_backend: InferenceBackendName = InferenceBackendName.AUTO
 
+    # Detection and tracking (Phase 1). Ultralytics YOLO, AGPL-3.0. The weights are downloaded on first use.
+    model_weights: str = "models/detection/yolo26n.pt"
+    detection_confidence: float = Field(default=0.35, ge=0.05, le=0.95)
+    detection_image_size: int = Field(default=640, ge=320, le=1280)
+
+    # Cameras added from the dashboard are remembered in this file (git-ignored: URLs can hold passwords)
+    camera_store: str = "data/cameras.json"
+    max_cameras: int = Field(default=4, ge=1, le=16)
+    frame_max_width: int = Field(default=1280, ge=320, le=3840)  # larger frames are scaled down first
+    autostart_cameras: bool = True  # reopen saved cameras when the API starts
+
     # Infrastructure (introduced in later phases). Empty means "not configured yet", which the
     # readiness check reports honestly instead of pretending the component is healthy.
     database_url: str = ""

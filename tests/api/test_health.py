@@ -18,9 +18,12 @@ def test_ready_when_nothing_is_down(client):
 def test_unbuilt_components_are_never_reported_healthy(client):
     comps = {c["name"]: c for c in client.get("/api/v1/system/status").json()}
     assert comps["API"]["state"] == "healthy"
-    for name in ("CV Pipeline", "Database", "Redis", "Kafka", "AI Agent"):
+    for name in ("Database", "Redis", "Kafka", "AI Agent"):
         assert comps[name]["state"] == "not_configured"
         assert comps[name]["phase"]
+    # built in Phase 1, but with no camera added there is nothing to be healthy about
+    assert comps["CV Pipeline"]["state"] == "not_configured"
+    assert comps["CV Pipeline"]["detail"] == "No cameras added yet"
 
 
 def test_metrics_exposes_prometheus_text(client):

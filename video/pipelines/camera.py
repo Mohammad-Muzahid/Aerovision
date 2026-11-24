@@ -1,0 +1,337 @@
+"""One camera's live pipeline: capture → detect and track → draw → JPEG, each stage timed.
+
+Two threads per camera:
+- the capture thread reads frames as fast as the source delivers them and keeps only the newest one, so a
+  slow model never builds up a backlog (latency stays one frame, frames are dropped instead);
+- the processing thread takes the newest frame, runs detection and tracking, draws, and encodes it.
+
+Every number reported by ``stats()`` is measured on this machine while it runs.
+"""
+
+from __future__ import annotations
+
+import logging
+import threading
+import time
+from collections import Counter, deque
+from collections.abc import Callable
+from dataclasses import dataclass, field
+from enum import StrEnum
+from statistics import fmean
+from typing import Any
+
+from cv.detection.types import Detection
+from cv.detection.yolo import Detector
+from cv.tracking.history import TrackHistory
+from video.sources.base import Frame, SourceKind, SourceSpec, VideoSource
+
+log = logging.getLogger("aerovision.camera")
+
+
+def _cv2() -> Any:
+    """OpenCV is imported on first use so the API starts without the cv extra (it then reports cameras
+    as unavailable instead of failing to boot)."""
+    import cv2  # noqa: PLC0415
+
+    return cv2
+
+
+class CameraState(StrEnum):
+    STARTING = "starting"  # loading the model / first connection attempt
+    LIVE = "live"
+    RECONNECTING = "reconnecting"  # the source failed; retrying with back-off
+    STOPPED = "stopped"
+
+
+@dataclass
+class _Rolling:
+    """Rolling window of recent measurements."""
+
+    size: int = 60
+    values: deque[float] = field(default_factory=deque)
+
+    def add(self, value: float) -> None:
+        self.values.append(value)
+        while len(self.values) > self.size:
+            self.values.popleft()
+
+    def mean(self) -> float | None:
+        return round(fmean(self.values), 2) if self.values else None
+
+
+class _Rate:
+    """Events per second over the last few seconds."""
+
+    def __init__(self, window_seconds: float = 3.0) -> None:
+        self._window = window_seconds
+        self._stamps: deque[float] = deque()
+
+    def tick(self, now: float) -> None:
+        self._stamps.append(now)
+        self._trim(now)
+
+    def per_second(self, now: float) -> float | None:
+        self._trim(now)
+        if len(self._stamps) < 2:  # noqa: PLR2004
+            return None
+        span = max(now - self._stamps[0], 1e-6)
+        return round((len(self._stamps) - 1) / span, 1)
+
+    def _trim(self, now: float) -> None:
+        while self._stamps and now - self._stamps[0] > self._window:
+            self._stamps.popleft()
+
+
+@dataclass(frozen=True)
+class TrackView:
+    track_id: int
+    label: str
+    confidence: float
+    age_seconds: float
+
+
+@dataclass(frozen=True)
+class CameraStats:
+    state: CameraState
+    last_error: str | None
+    device: str | None
+    resolution: tuple[int, int] | None  # width, height of the processed frames
+    capture_fps: float | None
+    processed_fps: float | None
+    dropped_frames: int
+    stage_ms: dict[str, float | None]
+    counts: dict[str, int]  # objects in the current frame, by class
+    active_tracks: list[TrackView]
+    unique_track_ids: int
+    frames_processed: int
+    uptime_seconds: float | None
+
+
+class CameraPipeline:
+    def __init__(
+        self,
+        camera_id: str,
+        spec: SourceSpec,
+        source_factory: Callable[[SourceSpec], VideoSource],
+        detector_factory: Callable[[], Detector],
+        max_width: int = 1280,
+        jpeg_quality: int = 80,
+        max_backoff_seconds: float = 10.0,
+    ) -> None:
+        self.camera_id = camera_id
+        self.spec = spec
+        self._source_factory = source_factory
+        self._detector_factory = detector_factory
+        self._max_width = max_width
+        self._jpeg_quality = jpeg_quality
+        self._max_backoff = max_backoff_seconds
+
+        self._stop = threading.Event()
+        self._new_frame = threading.Condition()
+        self._lock = threading.Lock()
+        self._threads: list[threading.Thread] = []
+        self._source: VideoSource | None = None
+
+        self._frame: Frame | None = None
+        self._frame_seq = 0
+        self._jpeg: bytes | None = None
+        self._jpeg_seq = 0
+        self._reconnected = False
+
+        self._state = CameraState.STOPPED
+        self._error: str | None = None
+        self._device: str | None = None
+        self._resolution: tuple[int, int] | None = None
+        self._started_at: float | None = None
+        self._capture_rate, self._process_rate = _Rate(), _Rate()
+        self._stages: dict[str, _Rolling] = {}
+        self._dropped = 0
+        self._processed = 0
+        self._detections: list[Detection] = []
+        self._history = TrackHistory()
+
+    # ── lifecycle ────────────────────────────────────────────────────────────────────────────────────
+    def start(self) -> None:
+        if self._threads:
+            return
+        self._stop.clear()
+        self._set_state(CameraState.STARTING)
+        self._started_at = time.monotonic()
+        self._threads = [
+            threading.Thread(target=self._capture_loop, name=f"capture-{self.camera_id}", daemon=True),
+            threading.Thread(target=self._process_loop, name=f"process-{self.camera_id}", daemon=True),
+        ]
+        for t in self._threads:
+            t.start()
+
+    def stop(self, timeout: float = 5.0) -> None:
+        self._stop.set()
+        source = self._source
+        if source is not None:
+            source.close()
+        with self._new_frame:
+            self._new_frame.notify_all()
+        for t in self._threads:
+            t.join(timeout)
+        self._threads = []
+        self._set_state(CameraState.STOPPED)
+        self._started_at = None
+
+    @property
+    def running(self) -> bool:
+        return bool(self._threads)
+
+    # ── outputs ──────────────────────────────────────────────────────────────────────────────────────
+    def latest_jpeg(self) -> tuple[int, bytes | None]:
+        with self._lock:
+            return self._jpeg_seq, self._jpeg
+
+    def stats(self) -> CameraStats:
+        now = time.monotonic()
+        with self._lock:
+            counts = Counter(d.label for d in self._detections)
+            tracks = [
+                TrackView(t.track_id, t.label, t.confidence, round(t.age_seconds, 1))
+                for t in self._history.active(now)
+            ]
+            return CameraStats(
+                state=self._state,
+                last_error=self._error,
+                device=self._device,
+                resolution=self._resolution,
+                capture_fps=self._capture_rate.per_second(now),
+                processed_fps=self._process_rate.per_second(now),
+                dropped_frames=self._dropped,
+                stage_ms={name: r.mean() for name, r in self._stages.items()},
+                counts=dict(counts),
+                active_tracks=tracks,
+                unique_track_ids=self._history.unique_count,
+                frames_processed=self._processed,
+                uptime_seconds=round(now - self._started_at, 1) if self._started_at else None,
+            )
+
+    # ── threads ──────────────────────────────────────────────────────────────────────────────────────
+    def _capture_loop(self) -> None:
+        backoff = 1.0
+        while not self._stop.is_set():
+            source = self._source_factory(self.spec)
+            try:
+                source.open()
+            except OSError as exc:
+                self._fail(str(exc))
+                self._stop.wait(backoff)
+                backoff = min(backoff * 2, self._max_backoff)
+                continue
+            self._source = source
+            backoff = 1.0
+            while not self._stop.is_set():
+                frame = source.read()
+                if frame is None:
+                    break
+                frame = self._fit(frame)
+                now = time.monotonic()
+                with self._new_frame:
+                    if self._frame is not None:
+                        self._dropped += 1  # the previous frame was never processed
+                    self._frame = frame
+                    self._frame_seq += 1
+                    self._new_frame.notify()
+                with self._lock:  # read() mostly waits for the camera, so its duration is not a cost
+                    self._capture_rate.tick(now)
+            source.close()
+            self._source = None
+            if not self._stop.is_set():
+                self._fail(
+                    "The video file ended or could not be decoded"
+                    if self.spec.kind is SourceKind.FILE
+                    else "The stream stopped sending frames"
+                )
+                self._reconnected = True
+                self._stop.wait(backoff)
+                backoff = min(backoff * 2, self._max_backoff)
+
+    def _process_loop(self) -> None:
+        try:
+            detector = self._detector_factory()
+        except Exception as exc:
+            log.exception("model failed to load", extra={"camera": self.camera_id})
+            self._fail(f"Model failed to load: {exc}")
+            return
+        with self._lock:
+            self._device = detector.device
+        last_seq = 0
+
+        def ready() -> bool:
+            return self._frame_seq != last_seq or self._stop.is_set()
+
+        while not self._stop.is_set():
+            with self._new_frame:
+                self._new_frame.wait_for(ready, 1.0)
+                if self._stop.is_set() or self._frame is None or self._frame_seq == last_seq:
+                    continue
+                frame, last_seq, self._frame = self._frame, self._frame_seq, None
+            if self._reconnected:
+                detector.reset()
+                with self._lock:
+                    self._history.clear()
+                self._reconnected = False
+            self._process(frame, detector)
+
+    def _process(self, frame: Frame, detector: Detector) -> None:
+        from cv.common.draw import annotate  # noqa: PLC0415  needs OpenCV
+
+        cv2 = _cv2()
+        detections, times = detector.detect(frame)
+        now = time.monotonic()
+        with self._lock:
+            self._history.update(detections, now)
+            trails = self._history.trails()
+        t0 = time.perf_counter()
+        drawn = annotate(frame, detections, trails)
+        t1 = time.perf_counter()
+        ok, buf = cv2.imencode(".jpg", drawn, [cv2.IMWRITE_JPEG_QUALITY, self._jpeg_quality])
+        t2 = time.perf_counter()
+        if not ok:
+            return
+        with self._lock:
+            self._jpeg, self._jpeg_seq = buf.tobytes(), self._jpeg_seq + 1
+            self._detections = detections
+            self._resolution = (frame.shape[1], frame.shape[0])
+            self._processed += 1
+            self._process_rate.tick(now)
+            self._record("preprocess", times.preprocess)
+            self._record("inference", times.inference)
+            self._record("postprocess", times.postprocess)
+            for name, value in times.extras.items():
+                self._record(name, value)
+            self._record("draw", (t1 - t0) * 1000)
+            self._record("encode", (t2 - t1) * 1000)
+            if self._state is not CameraState.LIVE:
+                self._state, self._error = CameraState.LIVE, None
+                log.info("camera live", extra={"camera": self.camera_id})
+
+    # ── helpers ──────────────────────────────────────────────────────────────────────────────────────
+    def _fit(self, frame: Frame) -> Frame:
+        h, w = frame.shape[:2]
+        if w <= self._max_width:
+            return frame
+        scale = self._max_width / w
+        cv2 = _cv2()
+        resized: Frame = cv2.resize(frame, (self._max_width, round(h * scale)), interpolation=cv2.INTER_AREA)
+        return resized
+
+    def _record(self, stage: str, ms: float) -> None:  # caller holds self._lock
+        self._stages.setdefault(stage, _Rolling()).add(ms)
+
+    def _fail(self, message: str) -> None:
+        with self._lock:
+            changed = message != self._error
+            self._state, self._error = CameraState.RECONNECTING, message
+        if changed:
+            log.warning("camera unavailable", extra={"camera": self.camera_id, "reason": message})
+
+    def _set_state(self, state: CameraState) -> None:
+        with self._lock:
+            self._state = state
+            if state is CameraState.STOPPED:
+                self._error = None

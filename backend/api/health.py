@@ -1,6 +1,6 @@
 """Liveness (/health), readiness (/ready) and Prometheus metrics (/metrics)."""
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Request, Response
 from prometheus_client import CONTENT_TYPE_LATEST, generate_latest
 
 from backend import __version__
@@ -18,9 +18,13 @@ def health(settings: Settings = Depends(get_settings)) -> HealthResponse:  # noq
 
 
 @router.get("/ready", response_model=ReadinessResponse)
-def ready(response: Response, settings: Settings = Depends(get_settings)) -> ReadinessResponse:  # noqa: B008
+def ready(
+    response: Response,
+    request: Request,
+    settings: Settings = Depends(get_settings),  # noqa: B008
+) -> ReadinessResponse:
     """Whether the service can take traffic. 503 when a configured dependency is down."""
-    components = component_statuses(settings)
+    components = component_statuses(settings, request.app.state.cameras.health())
     ok = is_ready(components)
     if not ok:
         response.status_code = 503

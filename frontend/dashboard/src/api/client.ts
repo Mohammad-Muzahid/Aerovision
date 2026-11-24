@@ -1,4 +1,4 @@
-import type { ComponentStatus, HardwareResponse, HealthResponse } from './types'
+import type { Camera, CameraCreate, ComponentStatus, HardwareResponse, HealthResponse } from './types'
 
 const BASE = import.meta.env.VITE_API_BASE_URL ?? ''
 
@@ -19,8 +19,34 @@ export async function getJson<T>(path: string, signal?: AbortSignal): Promise<{ 
   return { data: (await res.json()) as T, ms }
 }
 
+/** POST/DELETE helper. FastAPI error bodies carry a `detail` that is shown to the user as is. */
+async function send<T>(method: 'POST' | 'DELETE', path: string, body?: unknown): Promise<T> {
+  const res = await fetch(`${BASE}${path}`, {
+    method,
+    headers: body === undefined ? undefined : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+  })
+  if (!res.ok) {
+    let message = `${method} ${path} answered ${res.status}`
+    try {
+      const detail = ((await res.json()) as { detail?: unknown }).detail
+      if (typeof detail === 'string') message = detail
+      else if (Array.isArray(detail) && detail[0]?.msg) message = String(detail[0].msg)
+    } catch { /* not JSON */ }
+    throw new ApiError(res.status, message)
+  }
+  return (res.status === 204 ? undefined : await res.json()) as T
+}
+
+export const cameraStreamUrl = (id: string) => `${BASE}/api/v1/cameras/${id}/stream`
+
 export const api = {
   health: (s?: AbortSignal) => getJson<HealthResponse>('/health', s),
   systemStatus: (s?: AbortSignal) => getJson<ComponentStatus[]>('/api/v1/system/status', s),
   hardware: (s?: AbortSignal) => getJson<HardwareResponse>('/api/v1/system/hardware', s),
+  cameras: (s?: AbortSignal) => getJson<Camera[]>('/api/v1/cameras', s),
+  addCamera: (body: CameraCreate) => send<Camera>('POST', '/api/v1/cameras', body),
+  removeCamera: (id: string) => send<void>('DELETE', `/api/v1/cameras/${id}`),
+  startCamera: (id: string) => send<Camera>('POST', `/api/v1/cameras/${id}/start`),
+  stopCamera: (id: string) => send<Camera>('POST', `/api/v1/cameras/${id}/stop`),
 }

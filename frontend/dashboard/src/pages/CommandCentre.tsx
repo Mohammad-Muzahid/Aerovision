@@ -17,20 +17,27 @@ import { Panel } from '../components/Panel'
 import { PhaseBadge } from '../components/PhaseBadge'
 import { TerminalMap } from '../components/TerminalMap'
 import { PLANNED_CAMERAS } from '../config/terminal'
+import { liveTotals, useCameras } from '../hooks/useCameras'
 
 export function CommandCentre() {
+  const { cameras } = useCameras(2000)
+  const t = liveTotals(cameras)
   return (
     <>
       <PageHeader title="Command Centre" purpose="What is happening across the terminal right now." />
       <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', lg: 'repeat(4, minmax(0, 1fr))' }, mb: 2 }}>
-        <KpiCard label="Active cameras" icon={CameraOutdoorOutlined} value={null} phase="Phase 2"
-          hint={`${PLANNED_CAMERAS.length} cameras planned in the simulated terminal`} />
-        <KpiCard label="Passenger tracks" icon={DirectionsWalkOutlined} value={null} phase="Phase 1" hint="People tracked right now" />
+        <KpiCard label="Active cameras" icon={CameraOutdoorOutlined} phase="Live Cameras"
+          value={cameras.length ? `${t?.live ?? 0} / ${cameras.length}` : null}
+          hint={cameras.length ? 'Live out of added' : `Add one on Live Cameras · ${PLANNED_CAMERAS.length} planned in the simulated terminal`} />
+        <KpiCard label="People in view" icon={DirectionsWalkOutlined} value={t ? String(t.people) : null} phase="Live Cameras"
+          hint={t ? `Plus ${t.luggage} luggage items, all live cameras` : 'Needs a live camera'} />
         <KpiCard label="Passenger density" icon={GroupsOutlined} value={null} phase="Phase 2" hint="People per m², busiest zone" />
         <KpiCard label="High-risk zones" icon={WarningAmberOutlined} value={null} phase="Phase 2" hint="Zones above their density threshold" />
         <KpiCard label="Active incidents" icon={ReportProblemOutlined} value={null} phase="Phase 9" hint="Open, not yet resolved" />
-        <KpiCard label="Processing latency" icon={TimerOutlined} value={null} phase="Phase 1" hint="Frame in to event out, average" />
-        <KpiCard label="Pipeline FPS" icon={SpeedOutlined} value={null} phase="Phase 1" hint="Frames processed per second, all cameras" />
+        <KpiCard label="Frame processing" icon={TimerOutlined} value={t ? t.frameMs.toFixed(1) : null} unit="ms" phase="Live Cameras"
+          hint="Detect, track, draw and encode; mean of live cameras" />
+        <KpiCard label="Pipeline FPS" icon={SpeedOutlined} value={t ? t.fps.toFixed(1) : null} phase="Live Cameras"
+          hint="Frames processed per second, all cameras" />
         <KpiCard label="GPU utilisation" icon={MemoryOutlined} value={null} phase="Phase 5" hint="Measured on the inference device" />
       </Box>
       <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 2fr) minmax(320px, 1fr)' } }}>

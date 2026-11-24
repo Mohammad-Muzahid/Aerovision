@@ -28,6 +28,7 @@ frontend/dashboard/dist/
 data/raw/*
 data/processed/*
 data/synthetic/*
+data/cameras.json
 !data/**/.gitkeep
 models/**/*.pt
 models/**/*.pth

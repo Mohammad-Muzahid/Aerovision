@@ -5,6 +5,30 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [0.2.0] — 2026-11-24 — Phase 1: Core computer vision
+
+### Added
+- Live detection and tracking: Ultralytics YOLO26n (COCO person, backpack, handbag, suitcase) with ByteTrack,
+  running on Apple MPS (or CPU/CUDA through `AEROVISION_INFERENCE_BACKEND`).
+- `VideoSource` interface with an OpenCV implementation for this computer's camera (AVFoundation), network
+  streams such as Android phones running IP Webcam or DroidCam (MJPEG/RTSP), and looping video files.
+- Per-camera pipeline: a capture thread that keeps only the newest frame (no backlog), a processing thread,
+  automatic reconnect with back-off, track trails, and measured timings for every stage.
+- Camera API: add, list, switch on/off, remove, snapshot, and an annotated MJPEG live stream. Cameras are
+  remembered in `data/cameras.json` (git-ignored, owner-only file mode, passwords masked in responses).
+- Dashboard: Live Cameras wall with an Add Camera dialog (computer camera, Android phone, video file) and a
+  Computer Vision page with stage timings, stream facts and the objects tracked now. Command Centre KPIs for
+  cameras, people in view, frame processing time and pipeline FPS now show live values.
+- Readiness reports the CV pipeline from the cameras' real state.
+- Tests: 47 Python, 11 dashboard.
+
+### Changed
+- Licence is now AGPL-3.0 (was MIT), because Ultralytics YOLO is AGPL-3.0.
+- `opencv-python` replaces `opencv-python-headless` (Ultralytics depends on the full build; both together
+  conflict). NumPy moved to the core dependencies.
+- Multi-camera support was pulled forward from Phase 2 so the two Android phones can be used now. Cross-camera
+  identity, synchronisation and zones stay in Phases 2–3.
+
 ## [0.1.0] — 2026-11-24 — Phase 0: Foundation
 
 ### Added

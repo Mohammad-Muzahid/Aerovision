@@ -5,7 +5,11 @@ from backend.config.settings import Settings
 from backend.schemas.health import ComponentState, ComponentStatus
 
 
-def component_statuses(settings: Settings) -> list[ComponentStatus]:
+def component_statuses(
+    settings: Settings, cv_pipeline: ComponentStatus | None = None
+) -> list[ComponentStatus]:
+    """``cv_pipeline`` comes from the camera manager; without one, no camera has been added."""
+
     def planned(name: str, configured: str, phase: str) -> ComponentStatus:
         if not configured:
             return ComponentStatus(
@@ -21,11 +25,9 @@ def component_statuses(settings: Settings) -> list[ComponentStatus]:
 
     return [
         ComponentStatus(name="API", state=ComponentState.HEALTHY, detail="Serving requests"),
-        ComponentStatus(
-            name="CV Pipeline",
-            state=ComponentState.NOT_CONFIGURED,
-            detail="Detection and tracking pipeline not built yet",
-            phase="Phase 1",
+        cv_pipeline
+        or ComponentStatus(
+            name="CV Pipeline", state=ComponentState.NOT_CONFIGURED, detail="No cameras added yet"
         ),
         planned("Database", settings.database_url, "Phase 6"),
         planned("Redis", settings.redis_url, "Phase 6"),

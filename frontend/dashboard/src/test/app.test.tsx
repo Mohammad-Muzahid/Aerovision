@@ -13,6 +13,7 @@ const RESPONSES: Record<string, unknown> = {
     machine: 'arm64', system: 'Darwin', torch_installed: true, torch_version: '2.x', mps_available: true,
     cuda_available: false, cuda_devices: [], selected_backend: 'auto', best_device: 'mps',
   },
+  '/api/v1/cameras': [],
 }
 
 beforeEach(() => {
@@ -43,7 +44,7 @@ describe('dashboard shell', () => {
     renderAt('/')
     const fps = screen.getByLabelText('Pipeline FPS')
     expect(within(fps).getByText('—')).toBeInTheDocument()
-    expect(within(fps).getByText('Phase 1')).toBeInTheDocument()
+    expect(within(fps).getByText('Live Cameras')).toBeInTheDocument()
   })
 
   it('explains planned sections instead of showing fake data', () => {

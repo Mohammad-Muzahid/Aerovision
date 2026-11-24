@@ -1,0 +1,209 @@
+"""The camera registry: which cameras exist, their pipelines, and where they are remembered between restarts.
+
+Cameras are kept in a small JSON file (``AEROVISION_CAMERA_STORE``). PostgreSQL replaces it in Phase 6.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import secrets
+import threading
+from collections.abc import Callable
+from dataclasses import asdict, dataclass
+from datetime import UTC, datetime
+from pathlib import Path
+
+from backend.config.settings import Settings
+from backend.schemas.health import ComponentState, ComponentStatus
+from cv.detection.yolo import Detector
+from video.pipelines.camera import CameraPipeline, CameraState
+from video.sources.base import SourceKind, SourceSpec, VideoSource
+
+log = logging.getLogger("aerovision.cameras")
+
+SourceFactory = Callable[[SourceSpec], VideoSource]
+DetectorFactory = Callable[[], Detector]
+
+
+class CameraLimitError(RuntimeError):
+    pass
+
+
+class CameraNotFoundError(KeyError):
+    pass
+
+
+@dataclass
+class CameraRecord:
+    id: str
+    name: str
+    kind: SourceKind
+    target: str
+    enabled: bool
+    created_at: str
+
+    @property
+    def spec(self) -> SourceSpec:
+        return SourceSpec(self.kind, self.target)
+
+
+def default_source_factory(spec: SourceSpec) -> VideoSource:
+    from video.sources.opencv_source import OpenCVSource  # noqa: PLC0415  needs OpenCV (cv extra)
+
+    return OpenCVSource(spec)
+
+
+def yolo_detector_factory(settings: Settings) -> DetectorFactory:
+    def make() -> Detector:
+        from cv.detection.yolo import YoloTracker  # noqa: PLC0415  needs Ultralytics (cv extra)
+        from inference.base.device import resolve_torch_device  # noqa: PLC0415
+
+        device = resolve_torch_device(settings.inference_backend.value)
+        return YoloTracker(
+            settings.model_weights,
+            device=device,
+            confidence=settings.detection_confidence,
+            image_size=settings.detection_image_size,
+        )
+
+    return make
+
+
+class CameraManager:
+    def __init__(
+        self,
+        settings: Settings,
+        source_factory: SourceFactory = default_source_factory,
+        detector_factory: DetectorFactory | None = None,
+    ) -> None:
+        self._settings = settings
+        self._store = Path(settings.camera_store)
+        self._source_factory = source_factory
+        self._detector_factory = detector_factory or yolo_detector_factory(settings)
+        self._lock = threading.RLock()
+        self._records: dict[str, CameraRecord] = {}
+        self._pipelines: dict[str, CameraPipeline] = {}
+
+    # ── lifecycle ────────────────────────────────────────────────────────────────────────────────────
+    def load(self) -> None:
+        if not self._store.is_file():
+            return
+        try:
+            rows = json.loads(self._store.read_text())
+            records = [CameraRecord(**{**r, "kind": SourceKind(r["kind"])}) for r in rows]
+        except (OSError, ValueError, TypeError, KeyError) as exc:
+            log.error(
+                "camera store unreadable, starting empty", extra={"path": str(self._store), "error": str(exc)}
+            )
+            return
+        with self._lock:
+            for r in records:
+                self._records[r.id] = r
+                if r.enabled and self._settings.autostart_cameras:
+                    self._start_pipeline(r)
+
+    def shutdown(self) -> None:
+        with self._lock:
+            pipelines = list(self._pipelines.values())
+            self._pipelines.clear()
+        for p in pipelines:
+            p.stop()
+
+    # ── registry ─────────────────────────────────────────────────────────────────────────────────────
+    def add(self, name: str, spec: SourceSpec) -> CameraRecord:
+        spec = spec.validated()  # raises SourceError
+        with self._lock:
+            if len(self._records) >= self._settings.max_cameras:
+                raise CameraLimitError(
+                    f"At most {self._settings.max_cameras} cameras (AEROVISION_MAX_CAMERAS)"
+                )
+            record = CameraRecord(
+                id=f"cam-{secrets.token_hex(3)}",
+                name=name.strip(),
+                kind=spec.kind,
+                target=spec.target,
+                enabled=True,
+                created_at=datetime.now(UTC).isoformat(timespec="seconds"),
+            )
+            self._records[record.id] = record
+            self._save()
+            self._start_pipeline(record)
+        log.info("camera added", extra={"camera": record.id, "kind": record.kind.value})
+        return record
+
+    def remove(self, camera_id: str) -> None:
+        with self._lock:
+            self._get(camera_id)
+            del self._records[camera_id]
+            pipeline = self._pipelines.pop(camera_id, None)
+            self._save()
+        if pipeline:
+            pipeline.stop()
+
+    def set_enabled(self, camera_id: str, enabled: bool) -> CameraRecord:
+        with self._lock:
+            record = self._get(camera_id)
+            record.enabled = enabled
+            self._save()
+            if enabled:
+                self._start_pipeline(record)
+                return record
+            pipeline = self._pipelines.pop(camera_id, None)
+        if pipeline:
+            pipeline.stop()
+        return record
+
+    def list(self) -> list[tuple[CameraRecord, CameraPipeline | None]]:
+        with self._lock:
+            return [(r, self._pipelines.get(r.id)) for r in self._records.values()]
+
+    def get(self, camera_id: str) -> tuple[CameraRecord, CameraPipeline | None]:
+        with self._lock:
+            return self._get(camera_id), self._pipelines.get(camera_id)
+
+    def health(self) -> ComponentStatus:
+        cams = self.list()
+        if not cams:
+            return ComponentStatus(
+                name="CV Pipeline", state=ComponentState.NOT_CONFIGURED, detail="No cameras added yet"
+            )
+        running = [p for _, p in cams if p is not None]
+        live = sum(1 for p in running if p.stats().state is CameraState.LIVE)
+        if running and live == len(running):
+            return ComponentStatus(
+                name="CV Pipeline", state=ComponentState.HEALTHY, detail=f"{live} of {len(cams)} cameras live"
+            )
+        if not running:
+            detail = f"All {len(cams)} cameras are switched off"
+        else:
+            detail = f"{live} of {len(running)} running cameras live"
+        return ComponentStatus(name="CV Pipeline", state=ComponentState.DEGRADED, detail=detail)
+
+    # ── internals (caller holds the lock) ───────────────────────────────────────────────────────────
+    def _get(self, camera_id: str) -> CameraRecord:
+        try:
+            return self._records[camera_id]
+        except KeyError:
+            raise CameraNotFoundError(camera_id) from None
+
+    def _start_pipeline(self, record: CameraRecord) -> None:
+        if record.id in self._pipelines:
+            return
+        pipeline = CameraPipeline(
+            record.id,
+            record.spec,
+            self._source_factory,
+            self._detector_factory,
+            max_width=self._settings.frame_max_width,
+        )
+        self._pipelines[record.id] = pipeline
+        pipeline.start()
+
+    def _save(self) -> None:
+        self._store.parent.mkdir(parents=True, exist_ok=True)
+        rows = [{**asdict(r), "kind": r.kind.value} for r in self._records.values()]
+        tmp = self._store.with_suffix(".tmp")
+        tmp.write_text(json.dumps(rows, indent=2))
+        tmp.chmod(0o600)  # stream URLs may contain a password
+        tmp.replace(self._store)

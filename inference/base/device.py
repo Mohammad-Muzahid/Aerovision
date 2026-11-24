@@ -43,3 +43,27 @@ def detect_devices() -> DeviceReport:
         machine=machine,
         system=system,
     )
+
+
+class BackendUnavailableError(RuntimeError):
+    """The requested inference backend cannot run on this machine (or is not built yet)."""
+
+
+def resolve_torch_device(backend: str, report: DeviceReport | None = None) -> str:
+    """The PyTorch device for a configured backend name. Fails clearly instead of falling back silently."""
+    report = report or detect_devices()
+    if not report.torch_installed:
+        raise BackendUnavailableError("PyTorch is not installed: run `make setup` (installs the cv extra)")
+    match backend:
+        case "auto":
+            return report.best_device
+        case "cpu":
+            return "cpu"
+        case "mps":
+            if not report.mps_available:
+                raise BackendUnavailableError("MPS was requested but this machine has no Apple GPU available")
+            return "mps"
+        case "onnx" | "tensorrt":
+            raise BackendUnavailableError(f"The {backend} backend arrives in Phase 5; use auto, cpu or mps")
+        case _:
+            raise BackendUnavailableError(f"Unknown inference backend: {backend}")

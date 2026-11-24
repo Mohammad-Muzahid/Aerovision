@@ -1,6 +1,8 @@
 """AeroVision 3D API entry point. Run with ``make backend`` (uvicorn, auto-reload)."""
 
 import logging
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
@@ -10,16 +12,27 @@ from backend.api import health, v1
 from backend.config.settings import Settings, get_settings
 from backend.core.logging import configure_logging
 from backend.core.middleware import request_context
+from backend.services.cameras import CameraManager
 
 
-def create_app(settings: Settings | None = None) -> FastAPI:
+def create_app(settings: Settings | None = None, cameras: CameraManager | None = None) -> FastAPI:
     settings = settings or get_settings()
     configure_logging(settings.log_level, settings.log_json)
+    manager = cameras or CameraManager(settings)
+
+    @asynccontextmanager
+    async def lifespan(_: FastAPI) -> AsyncIterator[None]:
+        manager.load()
+        yield
+        manager.shutdown()
+
     app = FastAPI(
         title=settings.app_name,
         version=__version__,
         description="Intelligent Airport Multi-Camera Computer Vision & AI Platform",
+        lifespan=lifespan,
     )
+    app.state.cameras = manager
     app.dependency_overrides[get_settings] = lambda: settings
     app.add_middleware(
         CORSMiddleware,

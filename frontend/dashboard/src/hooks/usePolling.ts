@@ -13,6 +13,8 @@ export interface Polled<T> {
 export function usePolling<T>(
   fetcher: (signal: AbortSignal) => Promise<{ data: T; ms: number }>,
   intervalMs: number,
+  /** change this value to fetch again at once (after the user changes something) */
+  refreshKey: unknown = 0,
 ): Polled<T> {
   const [state, setState] = useState<Polled<T>>({ data: null, error: null, loading: true, ms: null, updatedAt: null })
   const fetcherRef = useRef(fetcher)
@@ -39,7 +41,7 @@ export function usePolling<T>(
       controller.abort()
       window.clearInterval(id)
     }
-  }, [intervalMs])
+  }, [intervalMs, refreshKey])
 
   return state
 }

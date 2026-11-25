@@ -18,7 +18,11 @@ const poly = (pts: [number, number][]) => pts.map(([x, y]) => `${(x * U).toFixed
  * Plan view of the simulated terminal: zones, planned camera positions, and, from calibrated cameras, what each
  * real camera covers, live people positions (with short trails) and where people spent time (density).
  */
-export function TerminalMap({ live, cameraName }: { live?: Spatial | null; cameraName?: (id: string) => string }) {
+export function TerminalMap({ live, cameraName, onCamera }: {
+  live?: Spatial | null
+  cameraName?: (id: string) => string
+  onCamera?: (id: string) => void // open that camera (calibrated cameras only: planned ones are not real)
+}) {
   const maxDensity = Math.max(1, ...(live?.density.map((d) => d.person_seconds) ?? [1]))
   return (
     <Box sx={{ position: 'relative' }}>
@@ -50,12 +54,21 @@ export function TerminalMap({ live, cameraName }: { live?: Spatial | null; camer
             <title>{`${Math.round(d.person_seconds)} person-seconds in the last ${Math.round(live.window_seconds / 60)} min`}</title>
           </rect>
         ))}
-        {live?.cameras.map((c) => c.coverage.length > 2 && (
-          <polygon key={c.camera_id} points={poly(c.coverage)} fill={tokens.accentSoft} stroke={tokens.accent}
-            strokeOpacity={0.5} strokeDasharray="4 4">
-            <title>{`${cameraName?.(c.camera_id) ?? c.camera_id} · calibrated, mean error ${c.error_m} m`}</title>
-          </polygon>
-        ))}
+        {live?.cameras.map((c) => {
+          if (c.coverage.length < 3) return null
+          const cx = c.coverage.reduce((a, p) => a + p[0], 0) / c.coverage.length
+          const cy = c.coverage.reduce((a, p) => a + p[1], 0) / c.coverage.length
+          const name = cameraName?.(c.camera_id) ?? c.camera_id
+          return (
+            <g key={c.camera_id} onClick={onCamera ? () => onCamera(c.camera_id) : undefined}
+              style={{ cursor: onCamera ? 'pointer' : 'default' }} role={onCamera ? 'link' : undefined} aria-label={`Open ${name}`}>
+              <polygon points={poly(c.coverage)} fill={tokens.accentSoft} stroke={tokens.accent} strokeOpacity={0.5} strokeDasharray="4 4" />
+              <text x={cx * U} y={cy * U} textAnchor="middle" fill={tokens.accent} fontSize="12" fontWeight="600"
+                fontFamily={tokens.fontMono} style={{ textDecoration: onCamera ? 'underline' : 'none' }}>{name}</text>
+              <title>{`${name} · calibrated${onCamera ? ' · click to open the camera' : ''}`}</title>
+            </g>
+          )
+        })}
         {live?.people.map((p) => (
           <g key={p.id}>
             {p.trail.length > 1 && <polyline points={poly(p.trail)} fill="none" stroke={tokens.accent} strokeOpacity={0.45} strokeWidth="2" />}
@@ -66,7 +79,7 @@ export function TerminalMap({ live, cameraName }: { live?: Spatial | null; camer
         ))}
         {PLANNED_CAMERAS.map((c) => (
           <g key={c.id} transform={`translate(${c.x} ${c.y})`}>
-            <title>{`${c.id} · planned position (simulated terminal)`}</title>
+            <title>{`${c.id} · planned position in the simulated terminal, not a real camera. Calibrate a real camera in 3D Spatial View to place it here.`}</title>
             {/* field-of-view wedge */}
             <path d="M0 0L34 -14A36 36 0 0 1 34 14Z" transform={`rotate(${c.heading})`} fill="rgba(148,163,184,0.08)" />
             <circle r="7" fill={tokens.surfaceRaised} stroke={tokens.status.idle} strokeWidth="1.5" />

@@ -6,6 +6,7 @@ import ToggleButton from '@mui/material/ToggleButton'
 import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
 import Typography from '@mui/material/Typography'
 import { lazy, Suspense, useState } from 'react'
+import { Link as RouterLink, useNavigate } from 'react-router-dom'
 import { api } from '../api/client'
 import type { CalibrationOut } from '../api/types'
 import { CalibrationDialog } from '../components/CalibrationDialog'
@@ -36,6 +37,8 @@ export function SpatialPage() {
   const name = (id: string) => cameras.find((c) => c.id === id)?.name ?? id
   const calFor = (id: string): CalibrationOut | null => calibrations.data?.find((c) => c.camera_id === id) ?? null
   const [canRender] = useState(webgl)
+  const navigate = useNavigate()
+  const open = (id: string) => navigate(`/vision?camera=${id}`)
 
   return (
     <>
@@ -58,7 +61,7 @@ export function SpatialPage() {
           <Box sx={{ height: { xs: 360, md: 560 } }}>
             {canRender ? (
               <Suspense fallback={<Typography variant="caption" color="text.secondary" sx={{ p: 2, display: 'block' }}>Loading 3D…</Typography>}>
-                <SpatialScene data={spatial.data} view={view} showDensity={density} cameraName={name} />
+                <SpatialScene data={spatial.data} view={view} showDensity={density} cameraName={name} onCamera={open} />
               </Suspense>
             ) : (
               <Typography variant="body2" color="text.secondary" sx={{ p: 3 }}>
@@ -80,7 +83,9 @@ export function SpatialPage() {
                   return (
                     <Box key={c.id} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
                       <Box sx={{ minWidth: 0, flex: 1 }}>
-                        <Typography variant="body2" noWrap sx={{ fontWeight: 600 }}>{c.name}</Typography>
+                        <Typography variant="body2" noWrap sx={{ fontWeight: 600 }}>
+                          <RouterLink to={`/vision?camera=${c.id}`} style={{ color: 'inherit' }} title="Open in Computer Vision">{c.name}</RouterLink>
+                        </Typography>
                         <Typography variant="caption" color="text.secondary">
                           {cal ? (cal.image_points.length > 4 ? `Calibrated · ${cal.image_points.length} points · error ${cal.error_m.toFixed(2)} m` : 'Calibrated · 4 points: no error check (a 5th point measures it)') : 'Not calibrated'}
                         </Typography>

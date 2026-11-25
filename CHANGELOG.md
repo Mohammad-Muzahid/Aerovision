@@ -8,6 +8,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
 ## [1.0.1] — 2026-11-25
 
 ### Added
+- Command Centre: every camera's live view at the top (click one to open it in Computer Vision); sections
+  (live cameras, terminal overview, key figures, compute) can be moved up or down, hidden, and the camera tiles
+  sized S/M/L; the layout is remembered in the browser, with a Reset layout button.
+- Calibrated cameras open in Computer Vision when clicked: on the Command Centre map, on the 3D view's camera
+  labels and in the 3D page's calibration list. Planned CAM-01..08 markers say they are not real cameras.
 - Mirror per camera (Settings > Cameras, or `PATCH /api/v1/cameras/{id}` with `{"mirror": true}`). Frames are
   flipped as they arrive, so detection, zones, Re-ID and the shown video agree; applies at once, tracks restart.
   Zones and calibration are in image coordinates: redraw them after changing it.

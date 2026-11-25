@@ -22,7 +22,7 @@ function ViewSetter({ view }: { view: View }) {
   return null
 }
 
-function Coverage({ points, label }: { points: [number, number][]; label: string }) {
+function Coverage({ points, label, onOpen }: { points: [number, number][]; label: string; onOpen?: () => void }) {
   const geometry = useMemo(() => {
     const shape = new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x - W / 2, -(y - H / 2))))
     return new THREE.ShapeGeometry(shape)
@@ -35,16 +35,20 @@ function Coverage({ points, label }: { points: [number, number][]; label: string
         <meshBasicMaterial color={tokens.accent} transparent opacity={0.12} side={THREE.DoubleSide} depthWrite={false} />
       </mesh>
       <Line points={[...points, points[0]].map(([x, y]) => at(x, y, 0.08))} color={tokens.accent} lineWidth={1} dashed dashSize={1} gapSize={1} />
-      <Html position={at(cx, cy, 0.5)} center style={{ pointerEvents: 'none' }}>
-        <span style={{ color: tokens.accent, fontSize: 11, fontFamily: tokens.fontMono, whiteSpace: 'nowrap' }}>{label}</span>
+      <Html position={at(cx, cy, 0.5)} center>
+        <button type="button" onClick={onOpen} disabled={!onOpen} title={onOpen ? `Open ${label}` : undefined}
+          style={{ color: tokens.accent, fontSize: 11, fontFamily: tokens.fontMono, whiteSpace: 'nowrap', cursor: onOpen ? 'pointer' : 'default',
+            background: 'rgba(10,16,28,0.75)', border: `1px solid ${tokens.accent}`, borderRadius: 4, padding: '2px 6px' }}>
+          {label}{onOpen ? ' ↗' : ''}
+        </button>
       </Html>
     </group>
   )
 }
 
 /** The simulated terminal in 3D with live data: camera coverage, people, trails and density. */
-export function SpatialScene({ data, view, showDensity, cameraName }: {
-  data: Spatial | null; view: View; showDensity: boolean; cameraName: (id: string) => string
+export function SpatialScene({ data, view, showDensity, cameraName, onCamera }: {
+  data: Spatial | null; view: View; showDensity: boolean; cameraName: (id: string) => string; onCamera?: (id: string) => void
 }) {
   const maxDensity = Math.max(1, ...(data?.density.map((d) => d.person_seconds) ?? [1]))
   return (
@@ -81,7 +85,7 @@ export function SpatialScene({ data, view, showDensity, cameraName }: {
         </mesh>
       ))}
       {data?.cameras.map((c) => c.coverage.length > 2 && (
-        <Coverage key={c.camera_id} points={c.coverage} label={cameraName(c.camera_id)} />
+        <Coverage key={c.camera_id} points={c.coverage} label={cameraName(c.camera_id)} onOpen={onCamera ? () => onCamera(c.camera_id) : undefined} />
       ))}
       {showDensity && data?.density.map((d) => {
         const f = d.person_seconds / maxDensity

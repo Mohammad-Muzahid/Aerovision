@@ -15,6 +15,7 @@ import { useState } from 'react'
 import { Link as RouterLink, useSearchParams } from 'react-router-dom'
 import type { CameraStats } from '../api/types'
 import { CameraView } from '../components/CameraView'
+import { CameraDetails } from '../components/CameraWall'
 import { EmptyState } from '../components/EmptyState'
 import { PageHeader } from '../components/PageHeader'
 import { Panel } from '../components/Panel'
@@ -53,7 +54,7 @@ function Facts({ stats }: { stats: CameraStats | null }) {
 }
 
 export function ComputerVision() {
-  const { cameras, loading } = useCameras()
+  const { cameras, loading, refresh } = useCameras()
   const [params, setParams] = useSearchParams()
   const camera = cameras.find((c) => c.id === params.get('camera')) ?? cameras[0]
   const stats = camera?.stats ?? null
@@ -87,14 +88,15 @@ export function ComputerVision() {
         )} />
       {camera && (
         <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 2fr) minmax(320px, 1fr)' } }}>
-          <Panel title={camera.name} subtitle="YOLO26 detection · ByteTrack tracking · boxes, anonymous track IDs and trails" flush>
+          <Panel title="Live view" subtitle="YOLO26 detection · ByteTrack tracking · boxes, anonymous track IDs and trails" flush>
             <Box sx={{ position: 'relative' }}>
               <CameraView camera={camera} rounded={false} />
               {drawing && stats?.resolution && (
                 <ZoneDrawLayer resolution={stats.resolution} points={points} onAdd={(p) => setPoints((ps) => [...ps, p])} />
               )}
             </Box>
-            <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', p: 2 }}>
+            <CameraDetails camera={camera} onChanged={refresh} showOpen={false} onRemoved={() => { stopDrawing(); setParams({}) }} />
+            <Box sx={{ display: 'flex', gap: 1, flexWrap: 'wrap', px: 2, pb: 2, borderTop: 1, borderColor: 'divider', pt: 1.5 }}>
               {Object.keys(CLASS_COLOUR).map((label) => (
                 <Box key={label} sx={{ display: 'inline-flex', alignItems: 'center', gap: 1, px: 1.25, py: 0.5, borderRadius: 1,
                   border: `1px solid ${tokens.border}` }}>

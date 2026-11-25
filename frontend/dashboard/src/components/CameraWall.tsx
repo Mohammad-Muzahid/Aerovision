@@ -33,15 +33,19 @@ function Metric({ label, value }: { label: string; value: string }) {
   )
 }
 
-function CameraTile({ camera, onChanged }: { camera: Camera; onChanged: () => void }) {
+/** A camera's name, source, controls (open, switch on or off, remove) and live figures. */
+export function CameraDetails({ camera, onChanged, onRemoved, showOpen = true }: {
+  camera: Camera; onChanged: () => void; onRemoved?: () => void; showOpen?: boolean
+}) {
   const navigate = useNavigate()
   const s = camera.stats
   const [busy, setBusy] = useState(false)
   const [failed, setFailed] = useState<string | null>(null)
-  const act = (fn: () => Promise<unknown>) => () => {
+  const act = (fn: () => Promise<unknown>, after?: () => void) => () => {
     setBusy(true)
     setFailed(null)
     void fn()
+      .then(() => after?.())
       .catch((e: unknown) => setFailed(e instanceof Error ? e.message : 'The request failed'))
       .finally(() => {
         setBusy(false)
@@ -49,17 +53,13 @@ function CameraTile({ camera, onChanged }: { camera: Camera; onChanged: () => vo
       })
   }
   const remove = () => {
-    if (window.confirm(`Remove “${camera.name}”? Its stream stops; nothing recorded is kept.`)) act(() => api.removeCamera(camera.id))()
+    if (window.confirm(`Remove “${camera.name}”? Its stream stops; nothing recorded is kept.`)) act(() => api.removeCamera(camera.id), onRemoved)()
   }
   const people = s?.counts.person ?? 0
   const luggage = (s?.counts.suitcase ?? 0) + (s?.counts.backpack ?? 0) + (s?.counts.handbag ?? 0)
   const live = s?.state === 'live'
   return (
-    <Paper component="section" sx={{ overflow: 'hidden', display: 'flex', flexDirection: 'column', minWidth: 0 }} aria-label={camera.name}>
-      <Box component="button" type="button" onClick={() => navigate(`/vision?camera=${camera.id}`)} aria-label={`Open ${camera.name} in Computer Vision`}
-        sx={{ all: 'unset', cursor: 'pointer', display: 'block', '&:focus-visible': { outline: `2px solid ${tokens.accent}` } }}>
-        <CameraView camera={camera} rounded={false} />
-      </Box>
+    <>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 2, pt: 1.5 }}>
         <Box sx={{ minWidth: 0, flex: 1 }}>
           <Typography variant="h3" noWrap>{camera.name}</Typography>
@@ -67,11 +67,13 @@ function CameraTile({ camera, onChanged }: { camera: Camera; onChanged: () => vo
             {KIND_LABEL[camera.kind]} · {camera.target}
           </Typography>
         </Box>
-        <Tooltip title="Open in Computer Vision">
-          <IconButton size="small" onClick={() => navigate(`/vision?camera=${camera.id}`)} aria-label="Open in Computer Vision">
-            <OpenInFullOutlined fontSize="small" />
-          </IconButton>
-        </Tooltip>
+        {showOpen && (
+          <Tooltip title="Open in Computer Vision">
+            <IconButton size="small" onClick={() => navigate(`/vision?camera=${camera.id}`)} aria-label="Open in Computer Vision">
+              <OpenInFullOutlined fontSize="small" />
+            </IconButton>
+          </Tooltip>
+        )}
         <Tooltip title={camera.enabled ? 'Switch off' : 'Switch on'}>
           <span>
             <IconButton size="small" aria-label={camera.enabled ? 'Switch off' : 'Switch on'} disabled={busy}
@@ -94,14 +96,23 @@ function CameraTile({ camera, onChanged }: { camera: Camera; onChanged: () => vo
         <Metric label="FPS" value={live ? num(s?.processed_fps) : '—'} />
         <Metric label="Delay" value={live && s?.stage_ms.end_to_end != null ? `${num(s.stage_ms.end_to_end, 0)} ms` : '—'} />
       </Box>
+    </>
+  )
+}
+
+function CameraTile({ camera, onChanged }: { camera: Camera; onChanged: () => void }) {
+  const navigate = useNavigate()
+  return (
+    <Paper component="section" sx={{ overflow: 'hidden', display: 'flex', flexDirection: 'column', minWidth: 0 }} aria-label={camera.name}>
+      <Box component="button" type="button" onClick={() => navigate(`/vision?camera=${camera.id}`)} aria-label={`Open ${camera.name} in Computer Vision`}
+        sx={{ all: 'unset', cursor: 'pointer', display: 'block', '&:focus-visible': { outline: `2px solid ${tokens.accent}` } }}>
+        <CameraView camera={camera} rounded={false} />
+      </Box>
+      <CameraDetails camera={camera} onChanged={onChanged} />
     </Paper>
   )
 }
 
-/**
- * The camera wall: every camera's annotated live view with its controls (open, switch on or off, remove),
- * plus adding a camera. Shown on the Command Centre (there is no separate Live Cameras page any more).
- */
 export function CameraWall({ cameras, refresh, loading, error, columns }: {
   cameras: Camera[]; refresh: () => void; loading: boolean; error: string | null
   columns: Record<string, string>

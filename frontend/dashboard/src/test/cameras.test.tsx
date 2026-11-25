@@ -95,5 +95,10 @@ describe('Computer Vision', () => {
     expect(within(timing).getByText('13.5 ms')).toBeInTheDocument() // the sum of the six stages
     const tracks = screen.getByRole('region', { name: 'Objects tracked now' })
     expect(within(tracks).getByText('#4')).toBeInTheDocument()
+    // the same controls and figures as the camera wall, without "open" (this is the camera's page)
+    expect(screen.getByRole('button', { name: 'Switch off' })).toBeInTheDocument()
+    expect(screen.getByRole('button', { name: 'Remove camera' })).toBeInTheDocument()
+    expect(screen.queryByRole('button', { name: 'Open in Computer Vision' })).toBeNull()
+    expect(screen.getByText('48 ms')).toBeInTheDocument()
   })
 })

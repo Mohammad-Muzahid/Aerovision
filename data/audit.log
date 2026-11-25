@@ -22,3 +22,6 @@
 {"at": "2026-11-25T07:02:46+00:00", "actor": "mujahid", "action": "POST /api/v1/cameras/{camera_id}/start", "target": "/api/v1/cameras/cam-5d36ee/start", "detail": {"status": 200}}
 {"at": "2026-11-25T07:03:52+00:00", "actor": "mujahid", "action": "POST /api/v1/zones", "target": "/api/v1/zones", "detail": {"status": 201}}
 {"at": "2026-11-25T07:04:38+00:00", "actor": "mujahid", "action": "POST /api/v1/cameras/{camera_id}/stop", "target": "/api/v1/cameras/cam-5d36ee/stop", "detail": {"status": 200}}
+{"at": "2026-11-25T07:07:25+00:00", "actor": "mujahid", "action": "POST /api/v1/cameras/{camera_id}/start", "target": "/api/v1/cameras/cam-5d36ee/start", "detail": {"status": 200}}
+{"at": "2026-11-25T07:07:42+00:00", "actor": "mujahid", "action": "DELETE /api/v1/zones/{zone_id}", "target": "/api/v1/zones/zone-6980e0", "detail": {"status": 204}}
+{"at": "2026-11-25T07:08:07+00:00", "actor": "mujahid", "action": "POST /api/v1/zones", "target": "/api/v1/zones", "detail": {"status": 201}}

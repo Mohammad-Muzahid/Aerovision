@@ -75,8 +75,20 @@ def test_renaming_a_zone_keeps_its_counts_but_moving_it_resets_them():
     assert a.overlay()[0][1] == "Queue A  0/5"
 
 
-def test_a_person_cut_off_at_the_bottom_counts_in_a_zone_drawn_to_the_edge():
+def test_a_person_cut_off_at_the_bottom_counts_by_the_centre_of_the_visible_body():
+    # the user's real case: a close-up at a desk camera, zone drawn around the body, not to the image edge
+    zone = Zone("z2", "cam", "Desk", ZoneKind.QUEUE, ((0.09, 0.12), (0.91, 0.14), (0.94, 0.92), (0.16, 0.88)))
     a = ZoneAnalyzer()
-    a.set_zones([LEFT_HALF])  # reaches y = 1, the bottom edge
-    a.update([person(1, 100, y=1000.0)], SIZE, now=0)  # box ends exactly on the bottom edge: feet not visible
-    assert a.snapshot()["z1"].occupancy == 1
+    a.set_zones([zone])
+    close_up = Detection(0, "person", 0.9, (290, 130, 850, 1000), track_id=1)  # box ends on the bottom edge
+    a.update([close_up], SIZE, now=0)
+    assert a.snapshot()["z2"].occupancy == 1
+
+
+def test_a_person_whose_feet_are_visible_still_counts_by_the_feet():
+    top = Zone("z3", "cam", "Top", ZoneKind.GENERAL, ((0, 0), (1, 0), (1, 0.6), (0, 0.6)))
+    a = ZoneAnalyzer()
+    a.set_zones([top])
+    # body centre (y 500) is in the zone, but the feet (y 900) are below it: standing outside
+    a.update([Detection(0, "person", 0.9, (100, 100, 200, 900), track_id=1)], SIZE, now=0)
+    assert a.snapshot()["z3"].occupancy == 0

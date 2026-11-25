@@ -14,8 +14,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ### Fixed
 - A person whose feet are below the image (close-up, box cut off at the bottom) never counted in a zone.
-  Zone corners clicked within 4 % of an image edge now snap onto it, and feet on the bottom edge count
-  as just inside the image. Existing zones keep their corners: redraw them to use this.
+  Such a person now counts by the centre of the visible body; people whose feet are visible still count
+  by where they stand. Zone corners clicked within 4 % of an image edge also snap onto it.
 - Face masking covered the top fifth of each person box, which missed the face when the box started above
   the head (close-up or seated people). A YOLO26n pose model now finds the face (nose, eyes, ears) and the
   mask is placed there; a person with no face found falls back to the old box-top mask. `make models`

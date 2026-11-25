@@ -5,6 +5,8 @@ import * as THREE from 'three'
 import type { Spatial } from '../api/types'
 import { PLANNED_CAMERAS, UNITS_PER_METRE as U, ZONES } from '../config/terminal'
 import { tokens } from '../theme/tokens'
+import { CctvIcon } from './CctvIcon'
+import { cameraPose, type CameraTone, TONE_LABEL } from './cctv'
 
 export type View = 'perspective' | 'top'
 const W = 200
@@ -22,7 +24,8 @@ function ViewSetter({ view }: { view: View }) {
   return null
 }
 
-function Coverage({ points, label, onOpen }: { points: [number, number][]; label: string; onOpen?: () => void }) {
+function Coverage({ points, label, tone, onOpen }: { points: [number, number][]; label: string; tone: CameraTone; onOpen?: () => void }) {
+  const pose = cameraPose(points)
   const geometry = useMemo(() => {
     const shape = new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x - W / 2, -(y - H / 2))))
     return new THREE.ShapeGeometry(shape)
@@ -42,13 +45,22 @@ function Coverage({ points, label, onOpen }: { points: [number, number][]; label
           {label}{onOpen ? ' ↗' : ''}
         </button>
       </Html>
+      {pose && (
+        <Html position={at(pose.x, pose.y, 4)} center>
+          <button type="button" onClick={onOpen} disabled={!onOpen} title={`${label} · ${TONE_LABEL[tone].toLowerCase()}`}
+            style={{ all: 'unset', cursor: onOpen ? 'pointer' : 'default', display: 'block', padding: 3, borderRadius: 6, background: 'rgba(10,16,28,0.8)' }}>
+            <CctvIcon tone={tone} size={22} />
+          </button>
+        </Html>
+      )}
     </group>
   )
 }
 
 /** The simulated terminal in 3D with live data: camera coverage, people, trails and density. */
-export function SpatialScene({ data, view, showDensity, cameraName, onCamera }: {
+export function SpatialScene({ data, view, showDensity, cameraName, onCamera, toneOf }: {
   data: Spatial | null; view: View; showDensity: boolean; cameraName: (id: string) => string; onCamera?: (id: string) => void
+  toneOf?: (id: string) => CameraTone
 }) {
   const maxDensity = Math.max(1, ...(data?.density.map((d) => d.person_seconds) ?? [1]))
   return (
@@ -79,13 +91,14 @@ export function SpatialScene({ data, view, showDensity, cameraName, onCamera }: 
         )
       })}
       {PLANNED_CAMERAS.map((c) => (
-        <mesh key={c.id} position={at(c.x / U, c.y / U, 4)}>
-          <coneGeometry args={[0.8, 1.6, 12]} />
-          <meshStandardMaterial color={tokens.status.idle} />
-        </mesh>
+        <Html key={c.id} position={at(c.x / U, c.y / U, 4)} center>
+          <span title={`${c.id} · planned position in the simulated terminal, not a real camera`} style={{ display: 'block', opacity: 0.85 }}>
+            <CctvIcon tone="planned" size={18} />
+          </span>
+        </Html>
       ))}
       {data?.cameras.map((c) => c.coverage.length > 2 && (
-        <Coverage key={c.camera_id} points={c.coverage} label={cameraName(c.camera_id)} onOpen={onCamera ? () => onCamera(c.camera_id) : undefined} />
+        <Coverage key={c.camera_id} points={c.coverage} label={cameraName(c.camera_id)} tone={toneOf?.(c.camera_id) ?? 'live'} onOpen={onCamera ? () => onCamera(c.camera_id) : undefined} />
       ))}
       {showDensity && data?.density.map((d) => {
         const f = d.person_seconds / maxDensity

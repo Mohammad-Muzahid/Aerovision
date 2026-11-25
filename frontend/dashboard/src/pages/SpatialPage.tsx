@@ -10,6 +10,8 @@ import { Link as RouterLink, useNavigate } from 'react-router-dom'
 import { api } from '../api/client'
 import type { CalibrationOut } from '../api/types'
 import { CalibrationDialog } from '../components/CalibrationDialog'
+import { CctvIcon } from '../components/CctvIcon'
+import { cameraTone, TONE_LABEL } from '../components/cctv'
 import { PageHeader } from '../components/PageHeader'
 import { Panel } from '../components/Panel'
 import { useCameras } from '../hooks/useCameras'
@@ -61,7 +63,7 @@ export function SpatialPage() {
           <Box sx={{ height: { xs: 360, md: 560 } }}>
             {canRender ? (
               <Suspense fallback={<Typography variant="caption" color="text.secondary" sx={{ p: 2, display: 'block' }}>Loading 3D…</Typography>}>
-                <SpatialScene data={spatial.data} view={view} showDensity={density} cameraName={name} onCamera={open} />
+                <SpatialScene data={spatial.data} view={view} showDensity={density} cameraName={name} onCamera={open} toneOf={(id) => cameraTone(cameras.find((c) => c.id === id))} />
               </Suspense>
             ) : (
               <Typography variant="body2" color="text.secondary" sx={{ p: 3 }}>
@@ -82,6 +84,7 @@ export function SpatialPage() {
                   const live = c.stats?.state === 'live'
                   return (
                     <Box key={c.id} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                      <CctvIcon tone={cameraTone(c)} size={20} title={TONE_LABEL[cameraTone(c)]} />
                       <Box sx={{ minWidth: 0, flex: 1 }}>
                         <Typography variant="body2" noWrap sx={{ fontWeight: 600 }}>
                           <RouterLink to={`/vision?camera=${c.id}`} style={{ color: 'inherit' }} title="Open in Computer Vision">{c.name}</RouterLink>

@@ -11,6 +11,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - Command Centre: every camera's live view at the top (click one to open it in Computer Vision); sections
   (live cameras, terminal overview, key figures, compute) can be moved up or down, hidden, and the camera tiles
   sized S/M/L; the layout is remembered in the browser, with a Reset layout button.
+- Cameras on the Command Centre map and the 3D view are CCTV icons: green live, amber off or starting, red
+  failed, grey for the planned positions of the simulated terminal. A calibrated camera's icon stands where the
+  camera is, estimated from its floor coverage. Key figures now sit under the terminal map, beside status and
+  alerts, instead of in a separate section.
 - Calibrated cameras open in Computer Vision when clicked: on the Command Centre map, on the 3D view's camera
   labels and in the 3D page's calibration list. Planned CAM-01..08 markers say they are not real cameras.
 - Mirror per camera (Settings > Cameras, or `PATCH /api/v1/cameras/{id}` with `{"mirror": true}`). Frames are

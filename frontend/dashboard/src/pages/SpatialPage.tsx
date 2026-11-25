@@ -76,7 +76,7 @@ export function SpatialPage() {
         <Box sx={{ display: 'grid', gap: 2, alignContent: 'start', minWidth: 0 }}>
           <Panel title="Calibration" subtitle="Maps each camera's floor to the terminal plan">
             {cameras.length === 0 ? (
-              <Typography variant="caption" color="text.secondary">Add a camera on Live Cameras first.</Typography>
+              <Typography variant="caption" color="text.secondary">Add a camera on the Command Centre first.</Typography>
             ) : (
               <Box sx={{ display: 'grid', gap: 1.25 }}>
                 {cameras.map((c) => {

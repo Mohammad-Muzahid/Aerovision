@@ -47,7 +47,7 @@ describe('dashboard shell', () => {
     renderAt('/')
     const fps = screen.getByLabelText('Pipeline FPS')
     expect(within(fps).getByText('—')).toBeInTheDocument()
-    expect(within(fps).getByText('Live Cameras')).toBeInTheDocument()
+    expect(within(fps).getByText('Cameras')).toBeInTheDocument()
   })
 
   it('shows an empty incident queue rather than invented incidents', async () => {

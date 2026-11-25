@@ -6,7 +6,7 @@ import type { Spatial } from '../api/types'
 import { PLANNED_CAMERAS, UNITS_PER_METRE as U, ZONES } from '../config/terminal'
 import { tokens } from '../theme/tokens'
 import { CctvIcon } from './CctvIcon'
-import { cameraPose, type CameraTone, TONE_LABEL } from './cctv'
+import { type CameraTone, placeCameras, TONE_COLOUR, TONE_LABEL } from './cctv'
 
 export type View = 'perspective' | 'top'
 const W = 200
@@ -24,35 +24,17 @@ function ViewSetter({ view }: { view: View }) {
   return null
 }
 
-function Coverage({ points, label, tone, onOpen }: { points: [number, number][]; label: string; tone: CameraTone; onOpen?: () => void }) {
-  const pose = cameraPose(points)
+function Coverage({ points }: { points: [number, number][] }) {
   const geometry = useMemo(() => {
     const shape = new THREE.Shape(points.map(([x, y]) => new THREE.Vector2(x - W / 2, -(y - H / 2))))
     return new THREE.ShapeGeometry(shape)
   }, [points])
-  const cx = points.reduce((a, p) => a + p[0], 0) / points.length
-  const cy = points.reduce((a, p) => a + p[1], 0) / points.length
   return (
     <group>
       <mesh geometry={geometry} rotation={[-Math.PI / 2, 0, 0]} position={[0, 0.06, 0]}>
         <meshBasicMaterial color={tokens.accent} transparent opacity={0.12} side={THREE.DoubleSide} depthWrite={false} />
       </mesh>
       <Line points={[...points, points[0]].map(([x, y]) => at(x, y, 0.08))} color={tokens.accent} lineWidth={1} dashed dashSize={1} gapSize={1} />
-      <Html position={at(cx, cy, 0.5)} center>
-        <button type="button" onClick={onOpen} disabled={!onOpen} title={onOpen ? `Open ${label}` : undefined}
-          style={{ color: tokens.accent, fontSize: 11, fontFamily: tokens.fontMono, whiteSpace: 'nowrap', cursor: onOpen ? 'pointer' : 'default',
-            background: 'rgba(10,16,28,0.75)', border: `1px solid ${tokens.accent}`, borderRadius: 4, padding: '2px 6px' }}>
-          {label}{onOpen ? ' ↗' : ''}
-        </button>
-      </Html>
-      {pose && (
-        <Html position={at(pose.x, pose.y, 4)} center>
-          <button type="button" onClick={onOpen} disabled={!onOpen} title={`${label} · ${TONE_LABEL[tone].toLowerCase()}`}
-            style={{ all: 'unset', cursor: onOpen ? 'pointer' : 'default', display: 'block', padding: 3, borderRadius: 6, background: 'rgba(10,16,28,0.8)' }}>
-            <CctvIcon tone={tone} size={22} />
-          </button>
-        </Html>
-      )}
     </group>
   )
 }
@@ -90,16 +72,27 @@ export function SpatialScene({ data, view, showDensity, cameraName, onCamera, to
           </group>
         )
       })}
-      {PLANNED_CAMERAS.map((c) => (
-        <Html key={c.id} position={at(c.x / U, c.y / U, 4)} center>
-          <span title={`${c.id} · planned position in the simulated terminal, not a real camera`} style={{ display: 'block', opacity: 0.85 }}>
-            <CctvIcon tone="planned" size={18} />
-          </span>
-        </Html>
-      ))}
-      {data?.cameras.map((c) => c.coverage.length > 2 && (
-        <Coverage key={c.camera_id} points={c.coverage} label={cameraName(c.camera_id)} tone={toneOf?.(c.camera_id) ?? 'live'} onOpen={onCamera ? () => onCamera(c.camera_id) : undefined} />
-      ))}
+      {data?.cameras.map((c) => c.coverage.length > 2 && <Coverage key={c.camera_id} points={c.coverage} />)}
+      {/* one icon per camera position: a calibrated camera takes over the nearest planned one and shows its status colour */}
+      {placeCameras(PLANNED_CAMERAS, data?.cameras ?? [], U, cameraName).map((c) => {
+        const tone: CameraTone = c.real ? (toneOf?.(c.real) ?? 'live') : 'planned'
+        const open = c.real && onCamera ? () => onCamera(c.real!) : undefined
+        return (
+          <Html key={c.key} position={at(c.x, c.y, 4)} center>
+            <button type="button" onClick={open} disabled={!open}
+              title={c.real ? `${c.label} · ${TONE_LABEL[tone].toLowerCase()}${open ? ' · click to open' : ''}` : `${c.key} · planned position in the simulated terminal, not a real camera`}
+              style={{ all: 'unset', cursor: open ? 'pointer' : 'default', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
+              {c.real && (
+                <span style={{ color: tokens.text, fontSize: 11, fontFamily: tokens.fontMono, whiteSpace: 'nowrap', background: 'rgba(10,16,28,0.8)',
+                  border: `1px solid ${TONE_COLOUR[tone]}`, borderRadius: 4, padding: '1px 6px' }}>{c.label}{open ? ' ↗' : ''}</span>
+              )}
+              <span style={{ display: 'block', padding: 2, borderRadius: 6, background: c.real ? 'rgba(10,16,28,0.8)' : 'transparent', opacity: c.real ? 1 : 0.85 }}>
+                <CctvIcon tone={tone} size={c.real ? 22 : 18} />
+              </span>
+            </button>
+          </Html>
+        )
+      })}
       {showDensity && data?.density.map((d) => {
         const f = d.person_seconds / maxDensity
         return (

@@ -69,8 +69,8 @@ export function ComputerVision() {
       <>
         <PageHeader title="Computer Vision" purpose="What the detection and tracking pipeline finds, frame by frame." />
         <Paper sx={{ py: 6 }}>
-          <EmptyState icon={VideocamOutlined} title="No cameras yet" detail="Add a camera on the Live Cameras page to see detections here." />
-          <Box sx={{ textAlign: 'center', mt: 1 }}><Button component={RouterLink} to="/cameras" variant="outlined">Go to Live Cameras</Button></Box>
+          <EmptyState icon={VideocamOutlined} title="No cameras yet" detail="Add a camera on the Command Centre to see detections here." />
+          <Box sx={{ textAlign: 'center', mt: 1 }}><Button component={RouterLink} to="/" variant="outlined">Go to Command Centre</Button></Box>
         </Paper>
       </>
     )

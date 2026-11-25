@@ -45,3 +45,40 @@ export function cameraPose(coverage: [number, number][]): { x: number; y: number
   const back = Math.min(2, len * 0.15) // metres behind the nearest visible floor
   return { x: near[0] - (dx / len) * back, y: near[1] - (dy / len) * back, heading: (Math.atan2(dy, dx) * 180) / Math.PI }
 }
+
+export interface MapCamera {
+  key: string // planned id, or the real camera id when no planned position is free
+  x: number // floor metres
+  y: number
+  heading: number
+  real: string | null // the real camera's id, null for a planned position with no camera
+  label: string
+}
+
+/**
+ * One icon per camera position. Each calibrated camera takes over the nearest free planned position (so that
+ * icon turns green, amber or red instead of a second icon appearing next to it); its coverage still shows what
+ * it really sees. A calibrated camera with no free planned position left gets its own icon at its estimated pose.
+ */
+export function placeCameras(
+  planned: { id: string; x: number; y: number; heading: number }[], // map units
+  real: { camera_id: string; coverage: [number, number][] }[],
+  unitsPerMetre: number,
+  nameOf: (id: string) => string,
+): MapCamera[] {
+  const slots: MapCamera[] = planned.map((p) => ({ key: p.id, x: p.x / unitsPerMetre, y: p.y / unitsPerMetre, heading: p.heading, real: null, label: p.id }))
+  const extra: MapCamera[] = []
+  for (const c of real) {
+    if (c.coverage.length < 3) continue
+    const pose = cameraPose(c.coverage)
+    const at = pose ?? {
+      x: c.coverage.reduce((a, p) => a + p[0], 0) / c.coverage.length,
+      y: c.coverage.reduce((a, p) => a + p[1], 0) / c.coverage.length, heading: 0,
+    }
+    const free = slots.filter((s) => s.real === null)
+    const best = free.sort((a, b) => Math.hypot(a.x - at.x, a.y - at.y) - Math.hypot(b.x - at.x, b.y - at.y))[0]
+    if (best) Object.assign(best, { real: c.camera_id, label: nameOf(c.camera_id) })
+    else extra.push({ key: c.camera_id, ...at, real: c.camera_id, label: nameOf(c.camera_id) })
+  }
+  return [...slots, ...extra]
+}

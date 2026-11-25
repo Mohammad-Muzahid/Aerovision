@@ -185,7 +185,7 @@ export function SettingsPage() {
             ))}
           </Box>
           <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 2 }}>
-            Cameras are managed on <RouterLink to="/cameras" style={{ color: tokens.accent }}>Live Cameras</RouterLink>, zones on{' '}
+            Cameras are managed on <RouterLink to="/" style={{ color: tokens.accent }}>Command Centre</RouterLink>, zones on{' '}
             <RouterLink to="/vision" style={{ color: tokens.accent }}>Computer Vision</RouterLink>, calibration on{' '}
             <RouterLink to="/spatial" style={{ color: tokens.accent }}>3D Spatial View</RouterLink>.
           </Typography>

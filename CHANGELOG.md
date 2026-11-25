@@ -7,6 +7,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [1.0.1] — 2026-11-25
 
+### Changed
+- The camera wall (live view, switch on/off, remove, add camera) now sits at the top of the Command Centre; the separate Live Cameras page is gone and `/cameras` redirects there.
+- Maps show one icon per camera position: a calibrated camera takes over the nearest planned position, whose icon turns green, amber or red, instead of a second icon appearing beside it.
+
 ### Added
 - Command Centre: every camera's live view at the top (click one to open it in Computer Vision); sections
   (live cameras, terminal overview, key figures, compute) can be moved up or down, hidden, and the camera tiles

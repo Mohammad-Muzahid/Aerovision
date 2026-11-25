@@ -1,11 +1,10 @@
-import type { RouteObject } from 'react-router-dom'
+import { Navigate, type RouteObject } from 'react-router-dom'
 import { NAVIGATION } from './config/navigation'
 import { AppShell } from './layout/AppShell'
 import { Analytics } from './pages/Analytics'
 import { CommandCentre } from './pages/CommandCentre'
 import { CopilotPage } from './pages/CopilotPage'
 import { ComputerVision } from './pages/ComputerVision'
-import { LiveCameras } from './pages/LiveCameras'
 import { ModelPerformance } from './pages/ModelPerformance'
 import { PassengerFlow } from './pages/PassengerFlow'
 import { PlannedPage } from './pages/PlannedPage'
@@ -19,7 +18,6 @@ import { SystemHealth } from './pages/SystemHealth'
 const BUILT: Record<string, React.ReactNode> = {
   '/': <CommandCentre />,
   '/flow': <PassengerFlow />,
-  '/cameras': <LiveCameras />,
   '/vision': <ComputerVision />,
   '/reid': <ReidPage />,
   '/spatial': <SpatialPage />,
@@ -36,6 +34,9 @@ const BUILT: Record<string, React.ReactNode> = {
 export const routes: RouteObject[] = [
   {
     element: <AppShell />,
-    children: NAVIGATION.map((s) => ({ path: s.path, element: BUILT[s.path] ?? <PlannedPage section={s} /> })),
+    children: [
+      ...NAVIGATION.map((s) => ({ path: s.path, element: BUILT[s.path] ?? <PlannedPage section={s} /> })),
+      { path: '/cameras', element: <Navigate to="/" replace /> }, // the camera wall moved to the Command Centre
+    ],
   },
 ]

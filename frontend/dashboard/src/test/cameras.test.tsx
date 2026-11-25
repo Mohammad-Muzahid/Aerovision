@@ -46,16 +46,16 @@ describe('phone stream addresses', () => {
   })
 })
 
-describe('Live Cameras', () => {
+describe('Camera wall on the Command Centre', () => {
   it('invites adding a camera when there are none', async () => {
     cameras = []
-    renderAt('/cameras')
+    renderAt('/')
     expect(await screen.findByText('No cameras yet')).toBeInTheDocument()
   })
 
   it('shows measured stats for a live camera and the reason a camera is down', async () => {
     cameras = [PHONE, DOWN]
-    renderAt('/cameras')
+    renderAt('/')
     const live = await screen.findByRole('region', { name: 'Phone 1' })
     expect(within(live).getByText('Live')).toBeInTheDocument()
     expect(within(live).getByText('24.1')).toBeInTheDocument()
@@ -66,9 +66,15 @@ describe('Live Cameras', () => {
     expect(within(down).getAllByText('—').length).toBeGreaterThan(0) // no numbers for a camera that is not live
   })
 
+  it('sends the old Live Cameras address to the Command Centre', async () => {
+    cameras = [PHONE]
+    renderAt('/cameras')
+    expect(await screen.findByRole('region', { name: 'Phone 1' })).toBeInTheDocument()
+  })
+
   it('adds an Android phone from its IP address', async () => {
     cameras = []
-    renderAt('/cameras')
+    renderAt('/')
     fireEvent.click((await screen.findAllByRole('button', { name: 'Add camera' }))[0])
     fireEvent.click(screen.getByRole('button', { name: /Android phone/ }))
     fireEvent.change(screen.getByLabelText('Phone IP address'), { target: { value: '192.168.1.23' } })

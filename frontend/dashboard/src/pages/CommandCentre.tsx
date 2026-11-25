@@ -9,14 +9,11 @@ import ArrowDownwardOutlined from '@mui/icons-material/ArrowDownwardOutlined'
 import ArrowUpwardOutlined from '@mui/icons-material/ArrowUpwardOutlined'
 import ExpandLessOutlined from '@mui/icons-material/ExpandLessOutlined'
 import ExpandMoreOutlined from '@mui/icons-material/ExpandMoreOutlined'
-import VideocamOutlined from '@mui/icons-material/VideocamOutlined'
 import type { ReactNode } from 'react'
 import { useNavigate } from 'react-router-dom'
-import { CameraView } from '../components/CameraView'
-import { EmptyState } from '../components/EmptyState'
+import { CameraWall } from '../components/CameraWall'
 import { useLayout } from '../hooks/useLayout'
 import { cameraTone } from '../components/cctv'
-import { tokens } from '../theme/tokens'
 import CameraOutdoorOutlined from '@mui/icons-material/CameraOutdoorOutlined'
 import DirectionsWalkOutlined from '@mui/icons-material/DirectionsWalkOutlined'
 import GroupsOutlined from '@mui/icons-material/GroupsOutlined'
@@ -68,7 +65,7 @@ function SectionBar({ title, first, last, collapsed, onUp, onDown, onToggle, ext
 }
 
 export function CommandCentre() {
-  const { cameras } = useCameras(2000)
+  const { cameras, refresh, loading, error } = useCameras(2000)
   const t = liveTotals(cameras)
   const { zones } = useZones(2000)
   const z = zoneTotals(zones)
@@ -82,25 +79,7 @@ export function CommandCentre() {
   const { layout, move, toggle, setSize, reset } = useLayout<Section>('aerovision.commandCentre.layout', DEFAULT)
 
   const content: Record<Section, ReactNode> = {
-    cameras: cameras.length ? (
-      <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: COLUMNS[layout.size] }}>
-        {cameras.map((c) => (
-          <Box key={c.id} component="button" type="button" onClick={() => open(c.id)} aria-label={`Open ${c.name} in Computer Vision`}
-            sx={{ all: 'unset', cursor: 'pointer', display: 'block', borderRadius: 1, overflow: 'hidden', border: `1px solid ${tokens.border}`,
-              bgcolor: tokens.surface, '&:hover, &:focus-visible': { borderColor: tokens.accent } }}>
-            <CameraView camera={c} rounded={false} />
-            <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 1.5, py: 1 }}>
-              <Typography variant="body2" noWrap sx={{ fontWeight: 600, flex: 1 }}>{c.name}</Typography>
-              <Typography variant="caption" color="text.secondary" sx={{ fontFamily: tokens.fontMono }}>
-                {c.stats?.state === 'live' ? `${c.stats.counts.person ?? 0} people · ${(c.stats.processed_fps ?? 0).toFixed(0)} fps` : c.enabled ? 'not live' : 'off'}
-              </Typography>
-            </Box>
-          </Box>
-        ))}
-      </Box>
-    ) : (
-      <Panel title="No cameras yet"><EmptyState icon={VideocamOutlined} title="Add a camera on Live Cameras" detail="Every camera's live view appears here; click one to open it in Computer Vision." /></Panel>
-    ),
+    cameras: <CameraWall cameras={cameras} refresh={refresh} loading={loading} error={error} columns={COLUMNS[layout.size]} />,
     overview: (
       <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 2fr) minmax(320px, 1fr)' } }}>
           <Box sx={{ display: 'grid', gap: 2, alignContent: 'start', minWidth: 0 }}>
@@ -112,10 +91,10 @@ export function CommandCentre() {
             </Panel>
             {/* key figures fill the space under the map, beside the status and alerts column */}
           <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', md: 'repeat(4, minmax(0, 1fr))' } }}>
-              <KpiCard label="Active cameras" icon={CameraOutdoorOutlined} phase="Live Cameras"
+              <KpiCard label="Active cameras" icon={CameraOutdoorOutlined} phase="Cameras"
                 value={cameras.length ? `${t?.live ?? 0} / ${cameras.length}` : null}
-                hint={cameras.length ? 'Live out of added' : `Add one on Live Cameras · ${PLANNED_CAMERAS.length} planned in the simulated terminal`} />
-              <KpiCard label="People in view" icon={DirectionsWalkOutlined} value={t ? String(t.people) : null} phase="Live Cameras"
+                hint={cameras.length ? 'Live out of added' : `Add one under Live cameras · ${PLANNED_CAMERAS.length} planned in the simulated terminal`} />
+              <KpiCard label="People in view" icon={DirectionsWalkOutlined} value={t ? String(t.people) : null} phase="Cameras"
                 hint={t ? `${unique != null ? `${unique} unique after Re-ID · ` : ''}plus ${t.luggage} luggage items` : 'Needs a live camera'} />
               <KpiCard label="Busiest zone" icon={GroupsOutlined} phase="Flow" unit={z?.busiestPct != null ? '% full' : 'people'}
                 value={z ? String(z.busiestPct ?? z.busiest.stats!.occupancy) : null}
@@ -127,9 +106,9 @@ export function CommandCentre() {
                   : zones.length ? 'Set a capacity on a live zone' : 'Draw a zone with a capacity on Computer Vision'} />
               <KpiCard label="Active alerts" icon={ReportProblemOutlined} value={String(active.length)}
                 hint={active.length ? `${active.filter((a) => a.severity === 'critical').length} critical · see Live alerts` : 'No camera offline or zone over capacity'} />
-              <KpiCard label="Capture to screen" icon={TimerOutlined} value={t?.delayMs != null ? t.delayMs.toFixed(0) : null} unit="ms" phase="Live Cameras"
+              <KpiCard label="Capture to screen" icon={TimerOutlined} value={t?.delayMs != null ? t.delayMs.toFixed(0) : null} unit="ms" phase="Cameras"
                 hint="Frame captured to annotated frame ready; mean of live cameras" />
-              <KpiCard label="Pipeline FPS" icon={SpeedOutlined} value={t ? t.fps.toFixed(1) : null} phase="Live Cameras"
+              <KpiCard label="Pipeline FPS" icon={SpeedOutlined} value={t ? t.fps.toFixed(1) : null} phase="Cameras"
                 hint="Frames processed per second, all cameras" />
               <KpiCard label="GPU utilisation" icon={MemoryOutlined} unit="%"
                 value={gpu.data?.available && gpu.data.utilisation_pct != null ? gpu.data.utilisation_pct.toFixed(0) : null}

@@ -10,7 +10,6 @@ import ReportProblemOutlined from '@mui/icons-material/ReportProblemOutlined'
 import SettingsOutlined from '@mui/icons-material/SettingsOutlined'
 import SpeedOutlined from '@mui/icons-material/SpeedOutlined'
 import ThreeDRotationOutlined from '@mui/icons-material/ThreeDRotationOutlined'
-import VideocamOutlined from '@mui/icons-material/VideocamOutlined'
 import ViewInArOutlined from '@mui/icons-material/ViewInArOutlined'
 
 export interface NavSection {
@@ -29,16 +28,13 @@ export interface NavSection {
 export const NAVIGATION: NavSection[] = [
   { path: '/', label: 'Command Centre', icon: DashboardOutlined, group: 'Operations', phase: 'Live now',
     purpose: 'What is happening across the terminal right now?',
-    shows: ['Live KPIs', 'Terminal map with density and alerts', 'Live alerts', 'Platform status'] },
+    shows: ['Live camera wall', 'Live KPIs', 'Terminal map with density and alerts', 'Live alerts', 'Platform status'] },
   { path: '/flow', label: 'Flight & Passenger Flow', icon: FlightTakeoffOutlined, group: 'Operations', phase: 'Live now',
     purpose: 'How are passengers moving between check-in, security and the gates?',
     shows: ['Flow between zones', 'Queue lengths and waiting times', 'Throughput by hour'] },
   { path: '/incidents', label: 'Incidents', icon: ReportProblemOutlined, group: 'Operations', phase: 'Live now',
     purpose: 'Which operational and technical incidents need attention, and who owns them?',
     shows: ['Incident queue by severity', 'Lifecycle from detected to closed', 'Evidence and root-cause analysis'] },
-  { path: '/cameras', label: 'Live Cameras', icon: VideocamOutlined, group: 'Vision', phase: 'Live now',
-    purpose: 'Is every camera streaming, and what does it see?',
-    shows: ['Multi-camera wall', 'Per-camera FPS, latency and detections', 'Stream health'] },
   { path: '/spatial', label: '3D Spatial View', icon: ThreeDRotationOutlined, group: 'Vision', phase: 'Live now',
     purpose: 'Where are people and cameras in the terminal, in real-world coordinates?',
     shows: ['Interactive 3D terminal', 'Camera frustums', 'Positions, paths and density'] },

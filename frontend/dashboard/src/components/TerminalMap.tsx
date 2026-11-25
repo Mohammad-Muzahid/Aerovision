@@ -4,7 +4,7 @@ import type { Spatial } from '../api/types'
 import { PLANNED_CAMERAS, UNITS_PER_METRE as U, ZONES, type ZoneKind } from '../config/terminal'
 import { tokens } from '../theme/tokens'
 import { CctvGlyph } from './CctvIcon'
-import { cameraPose, type CameraTone, TONE_COLOUR, TONE_LABEL } from './cctv'
+import { type CameraTone, placeCameras, TONE_COLOUR, TONE_LABEL } from './cctv'
 
 const ZONE_TINT: Record<ZoneKind, string> = {
   landside: 'rgba(56, 189, 248, 0.05)',
@@ -57,28 +57,13 @@ export function TerminalMap({ live, cameraName, onCamera, toneOf }: {
             <title>{`${Math.round(d.person_seconds)} person-seconds in the last ${Math.round(live.window_seconds / 60)} min`}</title>
           </rect>
         ))}
-        {live?.cameras.map((c) => {
-          if (c.coverage.length < 3) return null
-          const cx = c.coverage.reduce((a, p) => a + p[0], 0) / c.coverage.length
-          const cy = c.coverage.reduce((a, p) => a + p[1], 0) / c.coverage.length
-          const name = cameraName?.(c.camera_id) ?? c.camera_id
-          const tone = toneOf?.(c.camera_id) ?? 'live'
-          const pose = cameraPose(c.coverage)
-          return (
-            <g key={c.camera_id} onClick={onCamera ? () => onCamera(c.camera_id) : undefined}
-              style={{ cursor: onCamera ? 'pointer' : 'default' }} role={onCamera ? 'link' : undefined} aria-label={`Open ${name}`}>
-              <polygon points={poly(c.coverage)} fill={tokens.accentSoft} stroke={tokens.accent} strokeOpacity={0.5} strokeDasharray="4 4" />
-              <text x={cx * U} y={cy * U} textAnchor="middle" fill={tokens.accent} fontSize="12" fontWeight="600"
-                fontFamily={tokens.fontMono} style={{ textDecoration: onCamera ? 'underline' : 'none' }}>{name}</text>
-              {pose && (
-                <g transform={`translate(${pose.x * U} ${pose.y * U})`}>
-                  <CctvGlyph tone={tone} heading={pose.heading} scale={0.85} />
-                </g>
-              )}
-              <title>{`${name} · ${TONE_LABEL[tone].toLowerCase()} · calibrated${onCamera ? ' · click to open the camera' : ''}`}</title>
-            </g>
-          )
-        })}
+        {/* what each calibrated camera really sees */}
+        {live?.cameras.map((c) => c.coverage.length > 2 && (
+          <polygon key={c.camera_id} points={poly(c.coverage)} fill={tokens.accentSoft} stroke={tokens.accent} strokeOpacity={0.5}
+            strokeDasharray="4 4" onClick={onCamera ? () => onCamera(c.camera_id) : undefined} style={{ cursor: onCamera ? 'pointer' : 'default' }}>
+            <title>{`${cameraName?.(c.camera_id) ?? c.camera_id} · coverage`}</title>
+          </polygon>
+        ))}
         {live?.people.map((p) => (
           <g key={p.id}>
             {p.trail.length > 1 && <polyline points={poly(p.trail)} fill="none" stroke={tokens.accent} strokeOpacity={0.45} strokeWidth="2" />}
@@ -87,15 +72,22 @@ export function TerminalMap({ live, cameraName, onCamera, toneOf }: {
             </circle>
           </g>
         ))}
-        {PLANNED_CAMERAS.map((c) => (
-          <g key={c.id} transform={`translate(${c.x} ${c.y})`}>
-            <title>{`${c.id} · planned position in the simulated terminal, not a real camera. Calibrate a real camera in 3D Spatial View to place it here.`}</title>
-            {/* field-of-view wedge */}
-            <path d="M0 0L34 -14A36 36 0 0 1 34 14Z" transform={`rotate(${c.heading})`} fill="rgba(148,163,184,0.08)" />
-            <CctvGlyph tone="planned" heading={c.heading} scale={0.7} />
-            <text y="-14" textAnchor="middle" fill={tokens.textMuted} fontSize="10" fontFamily={tokens.fontMono}>{c.id}</text>
-          </g>
-        ))}
+        {placeCameras(PLANNED_CAMERAS, live?.cameras ?? [], U, (id) => cameraName?.(id) ?? id).map((c) => {
+          const tone: CameraTone = c.real ? (toneOf?.(c.real) ?? 'live') : 'planned'
+          const open = c.real && onCamera ? () => onCamera(c.real!) : undefined
+          return (
+            <g key={c.key} transform={`translate(${c.x * U} ${c.y * U})`} onClick={open} style={{ cursor: open ? 'pointer' : 'default' }}
+              role={open ? 'link' : undefined} aria-label={open ? `Open ${c.label}` : undefined}>
+              <title>{c.real ? `${c.label} · ${TONE_LABEL[tone].toLowerCase()}${open ? ' · click to open the camera' : ''}`
+                : `${c.key} · planned position in the simulated terminal, not a real camera. Calibrate a real camera in 3D Spatial View to place it here.`}</title>
+              {/* field-of-view wedge */}
+              <path d="M0 0L34 -14A36 36 0 0 1 34 14Z" transform={`rotate(${c.heading})`} fill={c.real ? TONE_COLOUR[tone] : 'rgba(148,163,184,1)'} fillOpacity={c.real ? 0.18 : 0.08} />
+              <CctvGlyph tone={tone} heading={c.heading} scale={c.real ? 0.85 : 0.7} />
+              <text y="-15" textAnchor="middle" fill={c.real ? tokens.text : tokens.textMuted} fontSize={c.real ? 11 : 10} fontWeight={c.real ? 600 : 400}
+                fontFamily={tokens.fontMono} style={{ textDecoration: open ? 'underline' : 'none' }}>{c.label}</text>
+            </g>
+          )
+        })}
       </Box>
       <Box sx={{ display: 'flex', gap: 2.5, flexWrap: 'wrap', px: 2, py: 1.25, borderTop: 1, borderColor: 'divider' }}>
         {[

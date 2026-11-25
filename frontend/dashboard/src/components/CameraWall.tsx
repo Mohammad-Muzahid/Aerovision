@@ -15,11 +15,10 @@ import { useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { api } from '../api/client'
 import type { Camera } from '../api/types'
-import { AddCameraDialog } from '../components/AddCameraDialog'
-import { CameraView } from '../components/CameraView'
-import { EmptyState } from '../components/EmptyState'
-import { PageHeader } from '../components/PageHeader'
-import { liveTotals, useCameras } from '../hooks/useCameras'
+import { AddCameraDialog } from './AddCameraDialog'
+import { CameraView } from './CameraView'
+import { EmptyState } from './EmptyState'
+import { liveTotals } from '../hooks/useCameras'
 import { tokens } from '../theme/tokens'
 
 const KIND_LABEL = { webcam: 'Computer camera', stream: 'Network stream', file: 'Video file' } as const
@@ -57,7 +56,10 @@ function CameraTile({ camera, onChanged }: { camera: Camera; onChanged: () => vo
   const live = s?.state === 'live'
   return (
     <Paper component="section" sx={{ overflow: 'hidden', display: 'flex', flexDirection: 'column', minWidth: 0 }} aria-label={camera.name}>
-      <CameraView camera={camera} rounded={false} />
+      <Box component="button" type="button" onClick={() => navigate(`/vision?camera=${camera.id}`)} aria-label={`Open ${camera.name} in Computer Vision`}
+        sx={{ all: 'unset', cursor: 'pointer', display: 'block', '&:focus-visible': { outline: `2px solid ${tokens.accent}` } }}>
+        <CameraView camera={camera} rounded={false} />
+      </Box>
       <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, px: 2, pt: 1.5 }}>
         <Box sx={{ minWidth: 0, flex: 1 }}>
           <Typography variant="h3" noWrap>{camera.name}</Typography>
@@ -96,18 +98,22 @@ function CameraTile({ camera, onChanged }: { camera: Camera; onChanged: () => vo
   )
 }
 
-export function LiveCameras() {
-  const { cameras, refresh, loading, error } = useCameras()
+/**
+ * The camera wall: every camera's annotated live view with its controls (open, switch on or off, remove),
+ * plus adding a camera. Shown on the Command Centre (there is no separate Live Cameras page any more).
+ */
+export function CameraWall({ cameras, refresh, loading, error, columns }: {
+  cameras: Camera[]; refresh: () => void; loading: boolean; error: string | null
+  columns: Record<string, string>
+}) {
   const [adding, setAdding] = useState(false)
   const totals = liveTotals(cameras)
   return (
     <>
-      <PageHeader title="Live Cameras" purpose="Every camera's annotated live view, with people and luggage detected and tracked."
-        action={<Button variant="contained" startIcon={<AddOutlined />} onClick={() => setAdding(true)}>Add camera</Button>} />
       {error && !cameras.length && (
         <Typography color="error" variant="body2" sx={{ mb: 2 }}>The API is not answering: {error}</Typography>
       )}
-      {!loading && cameras.length === 0 ? (
+      {cameras.length === 0 ? (loading ? null : (
         <Paper sx={{ py: 6 }}>
           <EmptyState icon={VideocamOutlined} title="No cameras yet"
             detail="Add this computer's camera, or an Android phone streaming over the same Wi-Fi (IP Webcam or DroidCam)." />
@@ -115,19 +121,20 @@ export function LiveCameras() {
             <Button variant="outlined" startIcon={<AddOutlined />} onClick={() => setAdding(true)}>Add camera</Button>
           </Box>
         </Paper>
-      ) : (
-        <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', md: 'repeat(2, minmax(0, 1fr))', xl: 'repeat(3, minmax(0, 1fr))' } }}>
+      )) : (
+        <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: columns }}>
           {cameras.map((c) => <CameraTile key={c.id} camera={c} onChanged={refresh} />)}
+          <Box component="button" type="button" onClick={() => setAdding(true)} aria-label="Add camera"
+            sx={{ all: 'unset', cursor: 'pointer', minHeight: 160, borderRadius: 1, border: `1px dashed ${tokens.borderStrong}`, display: 'flex',
+              flexDirection: 'column', alignItems: 'center', justifyContent: 'center', gap: 1, color: 'text.secondary',
+              '&:hover, &:focus-visible': { borderColor: tokens.accent, color: tokens.accent } }}>
+            <AddOutlined /><Typography variant="body2">Add camera</Typography>
+          </Box>
         </Box>
       )}
-      {totals?.syncSpreadMs != null && (
-        <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 2 }}>
-          {totals.live} live cameras · newest frames captured within {totals.syncSpreadMs.toFixed(0)} ms of each other ·
-          Delay = time from capture to the annotated frame being ready.
-        </Typography>
-      )}
-      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: totals?.syncSpreadMs != null ? 0.5 : 2 }}>
-        Frames are processed in memory and never stored. Track numbers are anonymous and reset when a camera restarts.
+      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1.5 }}>
+        {totals?.syncSpreadMs != null && `${totals.live} live cameras · newest frames captured within ${totals.syncSpreadMs.toFixed(0)} ms of each other. `}
+        Delay = time from capture to the annotated frame being ready. Frames are processed in memory and never stored; track numbers are anonymous and reset when a camera restarts.
       </Typography>
       <AddCameraDialog open={adding} onClose={() => setAdding(false)} onAdded={refresh} count={cameras.length} />
     </>

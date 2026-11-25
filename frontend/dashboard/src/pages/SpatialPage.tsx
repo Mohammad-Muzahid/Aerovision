@@ -82,7 +82,7 @@ export function SpatialPage() {
                       <Box sx={{ minWidth: 0, flex: 1 }}>
                         <Typography variant="body2" noWrap sx={{ fontWeight: 600 }}>{c.name}</Typography>
                         <Typography variant="caption" color="text.secondary">
-                          {cal ? `Calibrated · error ${cal.error_m.toFixed(2)} m` : 'Not calibrated'}
+                          {cal ? (cal.image_points.length > 4 ? `Calibrated · ${cal.image_points.length} points · error ${cal.error_m.toFixed(2)} m` : 'Calibrated · 4 points: no error check (a 5th point measures it)') : 'Not calibrated'}
                         </Typography>
                       </Box>
                       <Button size="small" variant={cal ? 'text' : 'outlined'} disabled={!live} onClick={() => setEditing(c.id)}

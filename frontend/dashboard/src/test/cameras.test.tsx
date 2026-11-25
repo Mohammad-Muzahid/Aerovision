@@ -99,6 +99,6 @@ describe('Computer Vision', () => {
     expect(screen.getByRole('button', { name: 'Switch off' })).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Remove camera' })).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: 'Open in Computer Vision' })).toBeNull()
-    expect(screen.getByText('48 ms')).toBeInTheDocument()
+    expect(screen.getAllByText('48 ms').length).toBe(2) // Delay figure and the Stream panel
   })
 })

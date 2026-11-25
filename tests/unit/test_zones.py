@@ -24,6 +24,8 @@ def test_entries_exits_occupancy_and_dwell():
     s = a.snapshot()["z1"]
     assert (s.occupancy, s.entries, s.exits) == (1, 1, 0)
     a.update([person(1, 700), person(2, 900)], SIZE, now=12)  # 1 walks out after 12 s
+    assert a.snapshot()["z1"].occupancy == 1  # not gone until out for the grace period
+    a.update([person(1, 700), person(2, 900)], SIZE, now=14)
     s = a.snapshot()["z1"]
     assert (s.occupancy, s.exits, s.mean_dwell_seconds, s.completed_visits) == (0, 1, 12.0, 1)
     assert s.peak == 1
@@ -92,3 +94,12 @@ def test_a_person_whose_feet_are_visible_still_counts_by_the_feet():
     # body centre (y 500) is in the zone, but the feet (y 900) are below it: standing outside
     a.update([Detection(0, "person", 0.9, (100, 100, 200, 900), track_id=1)], SIZE, now=0)
     assert a.snapshot()["z3"].occupancy == 0
+
+
+def test_standing_on_the_edge_is_one_visit_not_many():
+    a = ZoneAnalyzer(exit_grace_seconds=1.5)
+    a.set_zones([LEFT_HALF])
+    for i in range(40):  # wobbling across the boundary every 0.1 s for 4 s
+        a.update([person(1, 495 if i % 2 else 505)], SIZE, now=i * 0.1)
+    s = a.snapshot()["z1"]
+    assert (s.occupancy, s.entries, s.exits) == (1, 1, 0)

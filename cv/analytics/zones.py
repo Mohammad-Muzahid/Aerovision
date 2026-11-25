@@ -88,6 +88,7 @@ class ZoneStats:
 class _ZoneState:
     zone: Zone
     inside: dict[int, float] = field(default_factory=dict)  # track id -> time entered
+    out_since: dict[int, float] = field(default_factory=dict)  # inside, but not seen in the zone since then
     visits: deque[tuple[float, float]] = field(default_factory=deque)  # (left at, dwell seconds)
     stats: ZoneStats = field(default_factory=ZoneStats)
 
@@ -126,12 +127,21 @@ class ZoneAnalyzer:
                 for tid in here - st.inside.keys():
                     st.inside[tid] = now
                     st.stats.entries += 1
+                # a person leaves only after being out of the zone (or out of view) for the grace period, so
+                # someone standing on the edge or briefly hidden does not count as leaving and coming back
                 for tid in list(st.inside):
-                    hidden_briefly = tid not in visible and now - self._last_seen.get(tid, now) < self._grace
-                    if tid in here or hidden_briefly:  # an occluded person has not left yet
+                    if tid in here:
+                        st.out_since.pop(tid, None)
+                        continue
+                    # out of view: they left when last seen; in view but outside: from now
+                    left = st.out_since.setdefault(
+                        tid, now if tid in visible else self._last_seen.get(tid, now)
+                    )
+                    if now - left < self._grace:
                         continue
                     entered = st.inside.pop(tid)
-                    st.visits.append((now, now - entered))
+                    del st.out_since[tid]
+                    st.visits.append((left, left - entered))
                     st.stats.exits += 1
                 while st.visits and now - st.visits[0][0] > self._window:
                     st.visits.popleft()

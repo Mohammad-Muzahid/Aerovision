@@ -19,10 +19,12 @@ setup: ## Create .venv (API, CV extras, dev tools) and install the dashboard's p
 	cd $(WEB) && npm ci
 	@test -f .env || (cp .env.example .env && echo "Created .env from .env.example")
 
-models: ## Download the model weights (YOLO26s detection, OSNet Re-ID); skips files already present
+models: ## Download the model weights (YOLO26s detection, YOLO26n pose for face masking, OSNet Re-ID); skips files already present
 	@mkdir -p models/detection models/reid
 	@test -f models/detection/yolo26s.pt || curl -fL -o models/detection/yolo26s.pt \
 		https://github.com/ultralytics/assets/releases/download/v8.4.0/yolo26s.pt
+	@test -f models/detection/yolo26n-pose.pt || curl -fL -o models/detection/yolo26n-pose.pt \
+		https://github.com/ultralytics/assets/releases/download/v8.4.0/yolo26n-pose.pt
 	@test -f models/reid/osnet_x1_0_msmt17.pth || curl -fL -o models/reid/osnet_x1_0_msmt17.pth \
 		https://huggingface.co/kaiyangzhou/osnet/resolve/main/osnet_x1_0_msmt17_combineall_256x128_amsgrad_ep150_stp60_lr0.0015_b64_fb10_softmax_labelsmooth_flip_jitter.pth
 	@echo "Models ready."
@@ -69,7 +71,7 @@ restore: ## Restore the newest backup (or BACKUP=backups/<time>); stop the API f
 
 backend: ## API only, with auto-reload, on http://$(API_HOST):$(API_PORT) (HTTPS=1 for TLS, needs make cert)
 	.venv/bin/uvicorn backend.main:app $(if $(HTTPS),--ssl-keyfile data/tls/key.pem --ssl-certfile data/tls/cert.pem) --reload --reload-dir backend --reload-dir cv --reload-dir inference --reload-dir video \
-		--timeout-graceful-shutdown 2 --host $(API_HOST) --port $(API_PORT)
+		--timeout-graceful-shutdown 2 --no-access-log --host $(API_HOST) --port $(API_PORT)
 
 frontend: ## Dashboard only, on http://localhost:5173
 	cd $(WEB) && npm run dev

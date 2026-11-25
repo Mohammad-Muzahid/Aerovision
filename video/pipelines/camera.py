@@ -367,9 +367,11 @@ class CameraPipeline:
         t0 = time.perf_counter()
         shown = frame
         if self._privacy is not None and self._privacy():
-            from cv.common.privacy import blur_heads  # noqa: PLC0415
+            from cv.common.privacy import HEADS, blur_heads  # noqa: PLC0415
 
-            shown = blur_heads(frame.copy(), detections)
+            people = any(d.label == "person" for d in detections)
+            heads = HEADS.heads(frame, detector.device) if people else []
+            shown = blur_heads(frame.copy(), detections, heads)
         drawn = draw_zones(annotate(shown, detections, trails, labels), self.zones.overlay())
         t1 = time.perf_counter()
         ok, buf = cv2.imencode(".jpg", drawn, [cv2.IMWRITE_JPEG_QUALITY, self._jpeg_quality])

@@ -5,6 +5,16 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+## [1.0.1] — 2026-11-25
+
+### Fixed
+- Face masking covered the top fifth of each person box, which missed the face when the box started above
+  the head (close-up or seated people). A YOLO26n pose model now finds the face (nose, eyes, ears) and the
+  mask is placed there; a person with no face found falls back to the old box-top mask. `make models`
+  downloads the pose model. Measured cost: 25 ms per frame on MPS (Apple GPU), one 1588 x 1104 test frame.
+- The API console printed every dashboard poll (several per second) twice. Successful reads now log at DEBUG
+  and uvicorn's duplicate access log is off; changes, errors and calls slower than 1 s still log at INFO.
+
 ## [1.0.0] — 2026-11-24 — Phase 10: Hardening
 
 ### Added

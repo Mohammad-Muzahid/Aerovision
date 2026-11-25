@@ -13,6 +13,7 @@ logger = logging.getLogger("aerovision.http")
 REQUESTS = Counter("aerovision_http_requests_total", "HTTP requests", ["method", "route", "status"])
 LATENCY = Histogram("aerovision_http_request_seconds", "HTTP request latency in seconds", ["method", "route"])
 
+SLOW_SECONDS = 1.0
 HSTS = "max-age=31536000; includeSubDomains"  # sent only over HTTPS
 SECURITY_HEADERS = {
     "X-Content-Type-Options": "nosniff",
@@ -52,8 +53,12 @@ async def request_context(request: Request, call_next: Callable[[Request], Await
     response.headers.update(SECURITY_HEADERS)
     if request.url.scheme == "https":
         response.headers["Strict-Transport-Security"] = HSTS
+    # the dashboard polls several routes every second: successful reads go to DEBUG, so the console shows
+    # changes, errors and slow calls; Prometheus (/metrics) still counts every request
+    routine = request.method in {"GET", "HEAD"} and response.status_code < 400 and elapsed < SLOW_SECONDS  # noqa: PLR2004
     if route not in {"/health", "/metrics"}:
-        logger.info(
+        logger.log(
+            logging.DEBUG if routine else logging.INFO,
             "request",
             extra={
                 "request_id": request_id,

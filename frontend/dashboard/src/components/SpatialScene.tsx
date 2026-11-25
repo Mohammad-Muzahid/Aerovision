@@ -47,7 +47,7 @@ export function SpatialScene({ data, view, showDensity, cameraName, onCamera, to
   const maxDensity = Math.max(1, ...(data?.density.map((d) => d.person_seconds) ?? [1]))
   return (
     <Canvas camera={{ fov: 45, near: 0.5, far: 1000, position: [-40, 90, 120] }} dpr={[1, 2]}
-      style={{ background: tokens.bg }} aria-label="3D view of the terminal">
+      style={{ background: tokens.bg, isolation: 'isolate' }} aria-label="3D view of the terminal">
       <ViewSetter view={view} />
       <ambientLight intensity={0.7} />
       <directionalLight position={[60, 120, 40]} intensity={0.8} />
@@ -66,7 +66,7 @@ export function SpatialScene({ data, view, showDensity, cameraName, onCamera, to
             </mesh>
             <Line points={[at(x, y, 1.2), at(x + w, y, 1.2), at(x + w, y + h, 1.2), at(x, y + h, 1.2), at(x, y, 1.2)]}
               color="#3b4a63" lineWidth={1} />
-            <Html position={at(x + 2, y + 3, 1.5)} style={{ pointerEvents: 'none' }}>
+            <Html zIndexRange={[20, 0]} position={at(x + 2, y + 3, 1.5)} style={{ pointerEvents: 'none' }}>
               <span style={{ color: tokens.textMuted, fontSize: 11, whiteSpace: 'nowrap', fontFamily: tokens.fontSans }}>{z.name}</span>
             </Html>
           </group>
@@ -78,7 +78,7 @@ export function SpatialScene({ data, view, showDensity, cameraName, onCamera, to
         const tone: CameraTone = c.real ? (toneOf?.(c.real) ?? 'live') : 'planned'
         const open = c.real && onCamera ? () => onCamera(c.real!) : undefined
         return (
-          <Html key={c.key} position={at(c.x, c.y, 4)} center>
+          <Html key={c.key} position={at(c.x, c.y, 4)} center zIndexRange={[20, 0]}>
             <button type="button" onClick={open} disabled={!open}
               title={c.real ? `${c.label} · ${TONE_LABEL[tone].toLowerCase()}${open ? ' · click to open' : ''}` : `${c.key} · planned position in the simulated terminal, not a real camera`}
               style={{ all: 'unset', cursor: open ? 'pointer' : 'default', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
@@ -113,7 +113,7 @@ export function SpatialScene({ data, view, showDensity, cameraName, onCamera, to
             <capsuleGeometry args={[0.35, 1.1, 4, 12]} />
             <meshStandardMaterial color={tokens.accent} emissive={tokens.accent} emissiveIntensity={0.25} />
           </mesh>
-          <Html position={at(p.x, p.y, 2.3)} center style={{ pointerEvents: 'none' }}>
+          <Html position={at(p.x, p.y, 2.3)} center zIndexRange={[20, 0]} style={{ pointerEvents: 'none' }}>
             <span style={{ color: tokens.text, fontSize: 11, fontFamily: tokens.fontMono, whiteSpace: 'nowrap',
               background: 'rgba(10,16,28,0.75)', padding: '1px 4px', borderRadius: 3 }}>{p.id.includes(':') ? '' : p.id}</span>
           </Html>

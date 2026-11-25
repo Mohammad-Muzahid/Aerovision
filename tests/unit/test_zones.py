@@ -73,3 +73,10 @@ def test_renaming_a_zone_keeps_its_counts_but_moving_it_resets_them():
     a.set_zones([moved])
     assert a.snapshot()["z1"].entries == 0
     assert a.overlay()[0][1] == "Queue A  0/5"
+
+
+def test_a_person_cut_off_at_the_bottom_counts_in_a_zone_drawn_to_the_edge():
+    a = ZoneAnalyzer()
+    a.set_zones([LEFT_HALF])  # reaches y = 1, the bottom edge
+    a.update([person(1, 100, y=1000.0)], SIZE, now=0)  # box ends exactly on the bottom edge: feet not visible
+    assert a.snapshot()["z1"].occupancy == 1

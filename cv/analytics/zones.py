@@ -39,6 +39,8 @@ MIN_POINTS = 3
 FORGET_TRACK_SECONDS = 60.0
 
 
+EDGE_INSET = 0.995  # feet on the bottom edge count as just above it
+
 @dataclass(frozen=True)
 class Zone:
     id: str
@@ -104,8 +106,12 @@ class ZoneAnalyzer:
 
     def update(self, detections: list[Detection], size: tuple[int, int], now: float) -> None:
         w, h = size
+        # a box cut off by the bottom of the image has its "feet" exactly on the edge, where a zone drawn to
+        # the edge would put them on its boundary: keep them just inside the image
         people = [
-            (d.track_id, d.foot_point) for d in detections if d.label == "person" and d.track_id is not None
+            (d.track_id, (d.foot_point[0], min(d.foot_point[1], h * EDGE_INSET)))
+            for d in detections
+            if d.label == "person" and d.track_id is not None
         ]
         visible = {tid for tid, _ in people}
         for tid in visible:

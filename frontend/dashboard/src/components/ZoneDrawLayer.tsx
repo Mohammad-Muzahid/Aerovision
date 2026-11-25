@@ -2,6 +2,8 @@ import Box from '@mui/material/Box'
 import { useRef } from 'react'
 import { tokens } from '../theme/tokens'
 
+const EDGE_SNAP = 0.04 // within 4 % of an edge
+
 /**
  * A transparent layer over the live view for drawing a zone: each click adds a corner. Clicks are converted to
  * normalised image coordinates (0 to 1), allowing for the letterboxing of `object-fit: contain`.
@@ -22,7 +24,9 @@ export function ZoneDrawLayer({ resolution, points, onAdd }: {
     const x = (clientX - r.left - (r.width - w) / 2) / w
     const y = (clientY - r.top - (r.height - h) / 2) / h
     if (x < 0 || x > 1 || y < 0 || y > 1) return null
-    return [Math.round(x * 10000) / 10000, Math.round(y * 10000) / 10000]
+    // a click near an edge snaps onto it: people whose feet are cut off stand on the image's bottom edge
+    const snap = (v: number) => (v < EDGE_SNAP ? 0 : v > 1 - EDGE_SNAP ? 1 : Math.round(v * 10000) / 10000)
+    return [snap(x), snap(y)]
   }
 
   return (

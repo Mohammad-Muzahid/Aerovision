@@ -5,3 +5,16 @@
 {"at": "2026-11-25T06:39:57+00:00", "actor": "mujahid", "action": "POST /api/v1/cameras/{camera_id}/start", "target": "/api/v1/cameras/cam-5d36ee/start", "detail": {"status": 200}}
 {"at": "2026-11-25T06:40:14+00:00", "actor": "mujahid", "action": "POST /api/v1/cameras/{camera_id}/stop", "target": "/api/v1/cameras/cam-5d36ee/stop", "detail": {"status": 200}}
 {"at": "2026-11-25T06:40:56+00:00", "actor": "mujahid", "action": "POST /api/v1/cameras/{camera_id}/start", "target": "/api/v1/cameras/cam-5d36ee/start", "detail": {"status": 200}}
+{"at": "2026-11-25T06:41:10+00:00", "actor": "mujahid", "action": "POST /api/v1/cameras/{camera_id}/stop", "target": "/api/v1/cameras/cam-5d36ee/stop", "detail": {"status": 200}}
+{"at": "2026-11-25T06:41:43+00:00", "actor": "mujahid", "action": "POST /api/v1/cameras/{camera_id}/start", "target": "/api/v1/cameras/cam-5d36ee/start", "detail": {"status": 200}}
+{"at": "2026-11-25T06:43:10+00:00", "actor": "mujahid", "action": "POST /api/v1/cameras/{camera_id}/stop", "target": "/api/v1/cameras/cam-5d36ee/stop", "detail": {"status": 200}}
+{"at": "2026-11-25T06:44:48+00:00", "actor": "mujahid", "action": "POST /api/v1/cameras/{camera_id}/start", "target": "/api/v1/cameras/cam-5d36ee/start", "detail": {"status": 200}}
+{"at": "2026-11-25T06:45:09+00:00", "actor": "mujahid", "action": "settings.update", "target": "privacy_blur", "detail": {"privacy_blur": false}}
+{"at": "2026-11-25T06:45:09+00:00", "actor": "mujahid", "action": "PUT /api/v1/settings", "target": "/api/v1/settings", "detail": {"status": 200}}
+{"at": "2026-11-25T06:46:10+00:00", "actor": "mujahid", "action": "POST /api/v1/cameras/{camera_id}/stop", "target": "/api/v1/cameras/cam-5d36ee/stop", "detail": {"status": 200}}
+{"at": "2026-11-25T06:54:26+00:00", "actor": "mujahid", "action": "POST /api/v1/cameras/{camera_id}/start", "target": "/api/v1/cameras/cam-5d36ee/start", "detail": {"status": 200}}
+{"at": "2026-11-25T06:55:48+00:00", "actor": "mujahid", "action": "POST /api/v1/zones", "target": "/api/v1/zones", "detail": {"status": 201}}
+{"at": "2026-11-25T06:58:25+00:00", "actor": "mujahid", "action": "POST /api/v1/cameras/{camera_id}/stop", "target": "/api/v1/cameras/cam-5d36ee/stop", "detail": {"status": 200}}
+{"at": "2026-11-25T06:58:27+00:00", "actor": "mujahid", "action": "POST /api/v1/cameras/{camera_id}/start", "target": "/api/v1/cameras/cam-5d36ee/start", "detail": {"status": 200}}
+{"at": "2026-11-25T06:58:36+00:00", "actor": "mujahid", "action": "DELETE /api/v1/zones/{zone_id}", "target": "/api/v1/zones/zone-06fbed", "detail": {"status": 204}}
+{"at": "2026-11-25T06:58:42+00:00", "actor": "mujahid", "action": "POST /api/v1/cameras/{camera_id}/stop", "target": "/api/v1/cameras/cam-5d36ee/stop", "detail": {"status": 200}}

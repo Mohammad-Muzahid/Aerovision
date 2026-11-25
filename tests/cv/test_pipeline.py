@@ -1,6 +1,7 @@
 """The camera pipeline end to end with a synthetic source and a scripted detector (needs OpenCV)."""
 
 import time
+from typing import ClassVar
 
 import pytest
 
@@ -105,5 +106,43 @@ def test_a_restarted_camera_reports_fresh_numbers():
         assert first.state in {CameraState.STARTING, CameraState.LIVE}
         assert pipeline.latest_jpeg()[1] is None or first.frames_processed > 0
         assert wait_for(lambda: pipeline.stats().state is CameraState.LIVE)
+    finally:
+        pipeline.stop()
+
+
+class HalfSource(FakeSource):
+    """Left half black, right half white: shows which way the image is flipped."""
+
+    def read(self):
+        frame = super().read()
+        if frame is not None:
+            frame[:, :160], frame[:, 160:] = 0, 255
+        return frame
+
+
+class SeeingDetector(FakeDetector):
+    seen: ClassVar[list[int]] = []
+
+    def detect(self, frame):
+        SeeingDetector.seen.append(int(frame[:, :160].mean()))
+        return super().detect(frame)
+
+
+def test_mirror_flips_frames_before_detection_and_restarts_tracking():
+    mirror = {"on": False}
+    SeeingDetector.seen = []
+    pipeline = CameraPipeline("cam-test", SPEC, HalfSource, SeeingDetector, mirror=lambda: mirror["on"])
+    pipeline.start()
+    try:
+        deadline = time.monotonic() + 5
+        while not SeeingDetector.seen and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert SeeingDetector.seen[-1] == 0  # as sent: left half dark
+        mirror["on"] = True
+        pipeline.reset_tracks()
+        deadline = time.monotonic() + 5
+        while SeeingDetector.seen[-1] != 255 and time.monotonic() < deadline:
+            time.sleep(0.01)
+        assert SeeingDetector.seen[-1] == 255  # flipped: the detector sees the bright half on the left
     finally:
         pipeline.stop()

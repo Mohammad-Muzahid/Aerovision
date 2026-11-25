@@ -50,5 +50,6 @@ class CameraOut(BaseModel):
     kind: SourceKind
     target: str = Field(description="Passwords in stream URLs are masked")
     enabled: bool
+    mirror: bool = Field(False, description="Image flipped left-right as it arrives")
     created_at: str
     stats: CameraStatsOut | None = Field(description="Empty while the camera is switched off")

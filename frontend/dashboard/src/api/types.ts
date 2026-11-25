@@ -67,6 +67,7 @@ export interface Camera {
   kind: SourceKind
   target: string
   enabled: boolean
+  mirror: boolean
   created_at: string
   stats: CameraStats | null
 }

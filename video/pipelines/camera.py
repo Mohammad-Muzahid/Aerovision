@@ -147,7 +147,9 @@ class CameraPipeline:
         reid: ReidSink | None = None,
         floor: FloorSink | None = None,
         privacy: Callable[[], bool] | None = None,
+        mirror: Callable[[], bool] | None = None,
     ) -> None:
+        self._mirror = mirror  # returns True when frames are flipped left-right as they arrive
         self._privacy = privacy  # returns True when heads must be pixelated in the shown video
         self._floor = floor
         self.zones = zones or ZoneAnalyzer()
@@ -292,6 +294,8 @@ class CameraPipeline:
                 if frame is None:
                     break
                 frame = self._fit(frame)
+                if self._mirror is not None and self._mirror():
+                    frame = frame[:, ::-1].copy()  # before everything else: detection, zones, Re-ID all agree
                 now = time.monotonic()
                 with self._new_frame:
                     if self._frame is not None:
@@ -397,6 +401,10 @@ class CameraPipeline:
             if self._state is not CameraState.LIVE and not self._stop.is_set():  # a stop wins any race
                 self._state, self._error = CameraState.LIVE, None
                 log.info("camera live", extra={"camera": self.camera_id})
+
+    def reset_tracks(self) -> None:
+        """Start tracking over on the next frame (the image changed geometry, e.g. mirrored)."""
+        self._reconnected = True
 
     # ── helpers ──────────────────────────────────────────────────────────────────────────────────────
     def _fit(self, frame: Frame) -> Frame:

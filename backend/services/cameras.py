@@ -59,6 +59,7 @@ class CameraRecord:
     target: str
     enabled: bool
     created_at: str
+    mirror: bool = False  # flip left-right as the frame arrives (front cameras show a mirror image)
 
     @property
     def spec(self) -> SourceSpec:
@@ -238,6 +239,20 @@ class CameraManager:
             self.reid.forget_camera(camera_id)
         return record
 
+    def set_mirror(self, camera_id: str, mirror: bool) -> CameraRecord:
+        """Flips the camera's image left-right from the next frame on; no restart. Tracks start over because
+        every position moves; zones and calibration are in image coordinates, so they need redrawing."""
+        with self._lock:
+            record = self._get(camera_id)
+            if record.mirror == mirror:
+                return record
+            record.mirror = mirror
+            self._save()
+            pipeline = self._pipelines.get(camera_id)
+        if pipeline is not None:
+            pipeline.reset_tracks()
+        return record
+
     def list(self) -> list[tuple[CameraRecord, CameraPipeline | None]]:
         with self._lock:
             return [(r, self._pipelines.get(r.id)) for r in self._records.values()]
@@ -379,6 +394,7 @@ class CameraManager:
             reid=self.reid,
             floor=self.floor,
             privacy=lambda: self._settings.privacy_blur,
+            mirror=lambda: record.mirror,
         )
         self._pipelines[record.id] = pipeline
         pipeline.start()

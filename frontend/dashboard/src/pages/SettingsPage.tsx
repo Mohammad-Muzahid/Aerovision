@@ -32,6 +32,33 @@ function Field({ label, help, children }: { label: string; help: string; childre
   )
 }
 
+function CameraImages() {
+  const [refresh, setRefresh] = useState(0)
+  const cams = usePolling((s) => api.cameras(s), 30000, refresh)
+  const [error, setError] = useState<string | null>(null)
+  const toggle = async (id: string, mirror: boolean) => {
+    setError(null)
+    try { await api.setCameraMirror(id, mirror); setRefresh((n) => n + 1) } catch (e) { setError(e instanceof Error ? e.message : String(e)) }
+  }
+  return (
+    <>
+      {(cams.data ?? []).map((c) => (
+        <Field key={c.id} label={c.name} help={c.kind === 'webcam' ? 'Computer camera' : 'Network or phone camera'}>
+          <TextField select size="small" label="Mirror" value={c.mirror ? 'on' : 'off'} onChange={(e) => void toggle(c.id, e.target.value === 'on')} sx={{ minWidth: 200 }}>
+            <MenuItem value="off">Off: as the camera sends it</MenuItem>
+            <MenuItem value="on">On: flipped left-right</MenuItem>
+          </TextField>
+        </Field>
+      ))}
+      {cams.data && !cams.data.length && <Typography variant="caption" color="text.secondary">No cameras yet.</Typography>}
+      {error && <Alert severity="error" sx={{ mt: 1 }}>{error}</Alert>}
+      <Typography variant="caption" color="text.secondary" sx={{ display: 'block', mt: 1 }}>
+        Applies at once, without saving. Zones and calibration are drawn on the image, so redraw them after changing this.
+      </Typography>
+    </>
+  )
+}
+
 function Conf({ value, onChange, label }: { value: number; onChange: (v: number) => void; label: string }) {
   return (
     <Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
@@ -102,6 +129,9 @@ export function SettingsPage() {
           <Field label="Luggage: minimum confidence" help="Bags score lower than people; keep this lower">
             <Conf value={draft.luggage_confidence} onChange={(v) => set('luggage_confidence', v)} label="Luggage confidence" />
           </Field>
+        </Panel>
+        <Panel title="Cameras" subtitle="Mirror an image, for example a front-facing camera that shows you reversed">
+          <CameraImages />
         </Panel>
         <Panel title="Re-ID" subtitle="How alike two people must look to be linked across cameras">
           <Field label="Link threshold" help="Higher: fewer wrong links, more missed ones">

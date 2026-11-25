@@ -6,6 +6,7 @@ from dataclasses import asdict
 
 from fastapi import APIRouter, Depends, HTTPException, Request, Response, status
 from fastapi.responses import StreamingResponse
+from pydantic import BaseModel
 
 from backend.schemas.cameras import CameraCreate, CameraOut, CameraStatsOut
 from backend.services.cameras import (
@@ -37,6 +38,7 @@ def _out(record: CameraRecord, pipeline: CameraPipeline | None) -> CameraOut:
         kind=record.kind,
         target=record.spec.display_target,
         enabled=record.enabled,
+        mirror=record.mirror,
         created_at=record.created_at,
         stats=stats,
     )
@@ -88,6 +90,17 @@ def start_camera(camera_id: str, manager: CameraManager = Cameras) -> CameraOut:
 def stop_camera(camera_id: str, manager: CameraManager = Cameras) -> CameraOut:
     _find(manager, camera_id)
     manager.set_enabled(camera_id, enabled=False)
+    return _out(*manager.get(camera_id))
+
+
+class CameraPatch(BaseModel):
+    mirror: bool
+
+
+@router.patch("/{camera_id}", response_model=CameraOut)
+def update_camera(camera_id: str, body: CameraPatch, manager: CameraManager = Cameras) -> CameraOut:
+    _find(manager, camera_id)
+    manager.set_mirror(camera_id, mirror=body.mirror)
     return _out(*manager.get(camera_id))
 
 

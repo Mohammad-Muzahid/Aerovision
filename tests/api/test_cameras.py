@@ -191,3 +191,13 @@ def test_alerts_and_occupancy_endpoints_answer(client):
     occ = client.get("/api/v1/analytics/occupancy").json()
     assert occ["sample_seconds"] == 5.0
     assert occ["zones"] == []
+
+
+def test_mirror_is_switched_per_camera_and_remembered(client, settings: Settings):
+    cam = client.post("/api/v1/cameras", json=PHONE).json()
+    assert cam["mirror"] is False
+    r = client.patch(f"/api/v1/cameras/{cam['id']}", json={"mirror": True})
+    assert r.status_code == 200 and r.json()["mirror"] is True
+    assert json.loads(Path(settings.camera_store).read_text())[0]["mirror"] is True
+    assert client.patch("/api/v1/cameras/cam-nope", json={"mirror": True}).status_code == 404
+    assert client.patch(f"/api/v1/cameras/{cam['id']}", json={"mirror": "sideways"}).status_code == 422

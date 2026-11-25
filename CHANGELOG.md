@@ -7,6 +7,11 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [1.0.1] — 2026-11-25
 
+### Added
+- Mirror per camera (Settings > Cameras, or `PATCH /api/v1/cameras/{id}` with `{"mirror": true}`). Frames are
+  flipped as they arrive, so detection, zones, Re-ID and the shown video agree; applies at once, tracks restart.
+  Zones and calibration are in image coordinates: redraw them after changing it.
+
 ### Fixed
 - Face masking covered the top fifth of each person box, which missed the face when the box started above
   the head (close-up or seated people). A YOLO26n pose model now finds the face (nose, eyes, ears) and the

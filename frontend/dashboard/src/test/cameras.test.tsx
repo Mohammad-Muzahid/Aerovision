@@ -5,7 +5,7 @@ import { phoneUrl } from '../config/phoneApps'
 import { renderAt } from './render'
 
 const PHONE: Camera = {
-  id: 'cam-a1b2c3', name: 'Phone 1', kind: 'stream', target: 'http://192.168.1.23:8080/video', enabled: true,
+  id: 'cam-a1b2c3', name: 'Phone 1', kind: 'stream', target: 'http://192.168.1.23:8080/video', enabled: true, mirror: false,
   created_at: '2026-11-24T10:00:00+00:00',
   stats: {
     state: 'live', last_error: null, device: 'mps', resolution: [1280, 720], capture_fps: 29.8, processed_fps: 24.1,

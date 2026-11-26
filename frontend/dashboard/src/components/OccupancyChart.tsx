@@ -16,7 +16,7 @@ const time = (iso: string, seconds: boolean) =>
  * People inside each zone over the last hour, one line per zone. Colour follows the zone (its position in the
  * zone list, which is creation order), never its rank. Gaps mean the zone's camera was not live.
  */
-export function OccupancyChart({ data }: { data: Occupancy }) {
+export function OccupancyChart({ data, emptyText }: { data: Occupancy; emptyText?: string }) {
   const wrap = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(600)
   const [hover, setHover] = useState<number | null>(null)
@@ -41,7 +41,7 @@ export function OccupancyChart({ data }: { data: Occupancy }) {
   if (samples.length < 2) {
     return (
       <Typography variant="caption" color="text.secondary" sx={{ display: 'block', py: 6, textAlign: 'center' }}>
-        The chart fills in as samples arrive (one every {data.sample_seconds} s while the API runs).
+        {emptyText ?? `The chart fills in as samples arrive (one every ${data.sample_seconds} s while the API runs).`}
       </Typography>
     )
   }

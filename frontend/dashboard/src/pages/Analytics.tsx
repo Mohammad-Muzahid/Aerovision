@@ -87,7 +87,7 @@ export function Analytics() {
               <FormControlLabel sx={{ mr: 0 }} label={<Typography variant="caption" color="text.secondary">Show {deleted.size} deleted zone{deleted.size > 1 ? 's' : ''}</Typography>}
                 control={<Switch size="small" checked={showDeleted} onChange={(e) => setShowDeleted(e.target.checked)} />} />
             )}>
-            {trend ? <OccupancyChart data={trend} /> : (
+            {trend ? <OccupancyChart data={trend} emptyText={`Only one ${bucket} has samples in this period so far. The line appears from the second ${bucket}.`} /> : (
               <Typography variant="caption" color="text.secondary">
                 {deleted.size && !showDeleted ? 'Only deleted zones have history in this period.' : 'No zone samples stored yet.'} Zones are sampled every 5 s while their camera is live.
               </Typography>

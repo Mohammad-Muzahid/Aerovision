@@ -70,6 +70,7 @@ export function CopilotPage() {
   const [looking, setLooking] = useState(false)
   const [vlmError, setVlmError] = useState<string | null>(null)
   const ready = status.data?.state === 'ready'
+  const visionReady = (status.data?.local_state ?? status.data?.state) === 'ready' // scene review always uses the local model
   const live = cameras.filter((c) => c.stats?.state === 'live')
   const cam = camera || live[0]?.id || ''
 
@@ -136,7 +137,7 @@ export function CopilotPage() {
               <TextField select size="small" label="Camera" value={cam} onChange={(e) => setCamera(e.target.value)} sx={{ flex: 1 }} disabled={!live.length}>
                 {live.map((c) => <MenuItem key={c.id} value={c.id}>{c.name}</MenuItem>)}
               </TextField>
-              <Button variant="outlined" onClick={look} disabled={!ready || !cam || looking}>{looking ? 'Looking…' : 'Describe scene'}</Button>
+              <Button variant="outlined" onClick={look} disabled={!visionReady || !cam || looking}>{looking ? 'Looking…' : 'Describe scene'}</Button>
             </Box>
             {!live.length && <Typography variant="caption" color="text.secondary">Needs a live camera.</Typography>}
             {vlmError && <Alert severity="error" sx={{ mb: 1 }}>{vlmError}</Alert>}

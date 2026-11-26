@@ -7,6 +7,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [1.0.1] — 2026-11-25
 
+### Added (AI brain)
+- Settings → AI brain: choose the copilot's brain from a dropdown: Ollama (local), Claude Code, OpenAI Codex or Gemini CLI. "Sign in with your account" opens the provider's own sign-in page; a code the page shows can be pasted back. Each tool keeps its own login in `~/.aerovision/brains/<id>`, separate from the same tool used elsewhere; Disconnect clears only that folder. Admins only.
+- A subscription brain answers with its own tools switched off, from the live figures AeroVision runs first (cited as usual). Camera images never go to it: scene review and runbook search stay on the local models.
+
 ### Changed
 - The camera wall (live view, switch on/off, remove, add camera) now sits at the top of the Command Centre; the separate Live Cameras page is gone and `/cameras` redirects there.
 - Maps show one icon per camera position: a calibrated camera takes over the nearest planned position, whose icon turns green, amber or red, instead of a second icon appearing beside it.

@@ -254,7 +254,17 @@ export interface AiStatus {
   vision_model?: string
   runbook_files?: number
   runbook_sections?: number
+  brain?: BrainId
+  local_state?: AiStatus['state']
 }
+
+export type BrainId = 'ollama' | 'claude' | 'codex' | 'gemini'
+export interface Brain {
+  id: BrainId; label: string; by: string; plan: string; install: string; site: string; active: boolean; local: boolean
+  installed: boolean; signed_in: boolean | null; signs_in_in_terminal: boolean; terminal_command?: string
+}
+export interface BrainSignIn { id: BrainId; state: 'starting' | 'open' | 'done' | 'failed'; url: string; code: string; message: string }
+export interface Brains { active: BrainId; brains: Brain[]; sign_in: BrainSignIn | null }
 
 export interface Citation { kind: 'tool' | 'runbook'; name: string; detail: string }
 export interface CopilotAnswer { answer: string; citations: Citation[]; model: string; seconds: number; rounds: number }
@@ -286,6 +296,7 @@ export interface RuntimeValues {
   ai_chat_model: string
   ai_vision_model: string
   privacy_blur: boolean
+  ai_brain: BrainId
   history_retention_days: number
 }
 

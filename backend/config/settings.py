@@ -61,6 +61,7 @@ class Settings(BaseSettings):
     ai_vision_model: str = "qwen2.5vl:3b"
 
     # Privacy and security (Phase 9)
+    ai_brain: str = "ollama"  # copilot brain: ollama, or a CLI signed in with a subscription (Settings)
     privacy_blur: bool = True  # pixelate heads in the shown video and VLM stills
     history_retention_days: int = Field(
         default=30, ge=1, le=3650

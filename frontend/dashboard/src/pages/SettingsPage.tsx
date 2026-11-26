@@ -10,6 +10,7 @@ import { Link as RouterLink } from 'react-router-dom'
 import { api } from '../api/client'
 import type { RuntimeValues } from '../api/types'
 import { PageHeader } from '../components/PageHeader'
+import { AiBrainPanel } from '../components/AiBrainPanel'
 import { Panel } from '../components/Panel'
 import { usePolling } from '../hooks/usePolling'
 import { tokens } from '../theme/tokens'
@@ -76,7 +77,7 @@ export function SettingsPage() {
   const [message, setMessage] = useState<{ ok: boolean; text: string } | null>(null)
   const base = server.data?.values
   const draft = edits ?? base ?? null
-  const changed = base && draft ? (Object.keys(draft) as (keyof RuntimeValues)[]).filter((k) => draft[k] !== base[k]) : []
+  const changed = base && draft ? (Object.keys(draft) as (keyof RuntimeValues)[]).filter((k) => k !== 'ai_brain' && draft[k] !== base[k]) : [] // the brain saves on its own panel
   const restarts = changed.some((k) => DETECTION.includes(k))
   const set = <K extends keyof RuntimeValues>(k: K, v: RuntimeValues[K]) => setDraft((d) => { const cur = d ?? base; return cur ? { ...cur, [k]: v } : d })
 
@@ -164,14 +165,15 @@ export function SettingsPage() {
               slotProps={{ htmlInput: { min: 1, max: 3650 }, input: { endAdornment: <Typography variant="caption" color="text.secondary">days</Typography> } }} />
           </Field>
         </Panel>
-        <Panel title="Region and AI">
+        <AiBrainPanel onChanged={() => setRefresh((n) => n + 1)} />
+        <Panel title="Region and local AI models">
           <Field label="Time zone" help="Used for busiest hours and alerts per day (IANA name)">
             <TextField size="small" fullWidth value={draft.timezone} onChange={(e) => set('timezone', e.target.value)} />
           </Field>
-          <Field label="Copilot model" help="Local Ollama chat model with tool calling">
+          <Field label="Copilot model" help="Local Ollama chat model, used when the AI brain is Ollama">
             <TextField size="small" fullWidth value={draft.ai_chat_model} onChange={(e) => set('ai_chat_model', e.target.value)} />
           </Field>
-          <Field label="Vision model" help="Local Ollama vision model for scene review">
+          <Field label="Vision model" help="Local Ollama vision model for scene review (always local)">
             <TextField size="small" fullWidth value={draft.ai_vision_model} onChange={(e) => set('ai_vision_model', e.target.value)} />
           </Field>
         </Panel>

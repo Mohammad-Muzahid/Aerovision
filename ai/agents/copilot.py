@@ -16,12 +16,24 @@ import time
 from dataclasses import dataclass, field
 from typing import Any
 
+from ai.brains import BRAINS, BrainError
+from ai.brains import ask as ask_brain
 from ai.llm import LlmError, OllamaClient
 from ai.tools.platform import TOOLS, PlatformContext
 
 log = logging.getLogger("aerovision.copilot")
 MAX_ROUNDS = 4
 PROMPT_VERSION = "copilot-v1"
+# read-only tools run up front for a subscription brain (it cannot call them itself)
+CONTEXT_TOOLS = (
+    "get_cameras",
+    "get_zones",
+    "get_alerts",
+    "get_reid_summary",
+    "get_floor",
+    "get_model_performance",
+    "get_history",
+)
 
 SYSTEM = """You are the operations copilot of AeroVision 3D, a camera analytics platform for a simulated
 airport terminal (a portfolio prototype; not a real airport).
@@ -95,6 +107,44 @@ class Copilot:
                     )
         return Answer("I could not finish within the tool-call limit.", citations, self.llm.chat_model,
                       round(time.perf_counter() - start, 1), MAX_ROUNDS)  # fmt: skip
+
+    def ask_subscription(
+        self, brain_id: str, question: str, history: list[dict[str, str]] | None = None
+    ) -> Answer:
+        """Answer with a command-line brain signed in with your subscription. It cannot call AeroVision's
+        tools, so every read-only tool runs first and its results travel with the question (same rules)."""
+        start = time.perf_counter()
+        brain = BRAINS[brain_id]
+        citations: list[Citation] = []
+        facts: dict[str, Any] = {}
+        for name in CONTEXT_TOOLS:
+            result = self._run_tool(name, {})
+            facts[name] = result
+            citations.extend(_cite(name, {}, result))
+        try:  # runbook search needs the local embedding model; without it the answer uses live data only
+            hits = self._run_tool("search_runbooks", {"query": question[:500]})
+            if not hits.get("error"):
+                facts["search_runbooks"] = hits
+                citations.extend(_cite("search_runbooks", {}, hits))
+        except Exception:
+            log.warning("runbook search unavailable for subscription brain")
+        lines = [f"{t['role']}: {t['content'][:2000]}" for t in (history or [])[-6:]
+                 if t.get("role") in {"user", "assistant"} and t.get("content")]  # fmt: skip
+        prompt = (
+            "Tool results (live AeroVision data, JSON):\n"
+            + json.dumps(facts, default=str)[:30000]
+            + ("\n\nEarlier in this conversation:\n" + "\n".join(lines) if lines else "")
+            + f"\n\nQuestion: {question[:2000]}"
+        )
+        system = SYSTEM + "\n- The tool results are already given below the question; you cannot call tools."
+        with self._lock:
+            try:
+                text = ask_brain(brain, system, prompt)
+            except BrainError as exc:
+                raise LlmError(str(exc)) from None
+        return Answer(
+            _strip_think(text).strip(), citations, brain.label, round(time.perf_counter() - start, 1), 1
+        )
 
     def _run_tool(self, name: str, args: dict[str, Any]) -> dict[str, Any]:
         entry = TOOLS.get(name)

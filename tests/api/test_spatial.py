@@ -39,3 +39,16 @@ def test_calibration_errors(client):
     assert r.status_code == 422
     assert "one line" in r.json()["detail"]
     assert client.delete(f"/api/v1/calibration/{cid}").status_code == 404
+
+
+def test_scan_checks_the_camera_and_field_of_view(client):
+    assert client.post("/api/v1/spatial/scan/nope").status_code == 404
+    assert client.post("/api/v1/spatial/scan/nope?fov=10").status_code == 422  # field of view out of range
+
+
+def test_room_mode_is_a_setting(client):
+    r = client.put("/api/v1/settings", json={"floor_plan": "room", "room_width": 5.5, "room_depth": 4})
+    assert r.status_code == 200, r.text
+    spatial = client.get("/api/v1/spatial").json()
+    assert (spatial["width"], spatial["height"], spatial["cell"]) == (5.5, 4.0, 0.5)
+    assert client.put("/api/v1/settings", json={"room_width": 1}).status_code == 422  # at least 2 m

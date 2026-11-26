@@ -25,7 +25,10 @@ cv = [
     "opencv-python>=4.10",  # ultralytics needs the full build; the headless one would conflict
     "torch>=2.4",
     "torchvision>=0.19",
+    "lap>=0.5.12",  # ByteTrack assignment; ultralytics installs it on first use, which uv sync would undo
 ]
+# 3D scan of a room from one camera still (Depth Anything V2 Metric Indoor Small, Apache-2.0)
+depth = ["transformers>=4.45"]
 # Kafka event stream (Phase 6), only when AEROVISION_KAFKA_BOOTSTRAP_SERVERS is set
 kafka = ["confluent-kafka>=2.6"]
 # Benchmark exports (Phase 5): ONNX Runtime and Core ML, compared against PyTorch on the same frames.

@@ -174,6 +174,7 @@ class CameraPipeline:
         self._last_frame_at: float | None = None
         self._frame_seq = 0
         self._jpeg: bytes | None = None
+        self._clean: Any = None  # the shown frame before boxes are drawn (faces masked when that is on)
         self._jpeg_seq = 0
         self._reconnected = False
 
@@ -243,6 +244,22 @@ class CameraPipeline:
     def latest_jpeg(self) -> tuple[int, bytes | None]:
         with self._lock:
             return self._jpeg_seq, self._jpeg
+
+    @property
+    def device(self) -> str | None:
+        """Where the detector runs ("mps", "cuda", "cpu"); None before it has started."""
+        return self._device
+
+    def clean_jpeg(self) -> bytes | None:
+        """The latest frame as shown, without boxes or zones (3D scan); None before the first frame."""
+        with self._lock:
+            frame = self._clean
+        if frame is None:
+            return None
+        import cv2  # noqa: PLC0415
+
+        ok, buf = cv2.imencode(".jpg", frame, [cv2.IMWRITE_JPEG_QUALITY, 90])
+        return buf.tobytes() if ok else None
 
     def stats(self) -> CameraStats:
         now = time.monotonic()
@@ -384,6 +401,7 @@ class CameraPipeline:
             return
         with self._lock:
             self._jpeg, self._jpeg_seq = buf.tobytes(), self._jpeg_seq + 1
+            self._clean = shown
             self._detections = detections
             self._resolution = (frame.shape[1], frame.shape[0])
             self._processed += 1

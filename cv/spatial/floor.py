@@ -24,6 +24,7 @@ FRESH_SECONDS = 1.5  # an observation older than this no longer places a person
 TRAIL_SECONDS = 15.0
 TRAIL_STEP_SECONDS = 0.5
 CELL_METRES = 4.0
+ROOM_CELL_METRES = 0.5  # a room is metres across, not hundreds: finer density squares
 DENSITY_WINDOW_SECONDS = 300.0
 DENSITY_STEP_SECONDS = 1.0
 
@@ -58,6 +59,8 @@ class FloorSnapshot:
 class FloorMap:
     def __init__(self) -> None:
         self._lock = threading.Lock()
+        self.size: tuple[float, float] = FLOOR_SIZE  # metres; the simulated terminal, or your room (Settings)
+        self.cell = CELL_METRES
         self._calibrations: dict[str, Calibration] = {}
         self._seen: dict[str, dict[str, tuple[float, float, float]]] = defaultdict(dict)  # id → cam → x,y,t
         self._trails: dict[str, deque[tuple[float, float, float]]] = defaultdict(lambda: deque(maxlen=64))
@@ -142,14 +145,23 @@ class FloorMap:
                 for c in self._calibrations.values()
             ]
         return FloorSnapshot(
-            FLOOR_SIZE[0],
-            FLOOR_SIZE[1],
-            CELL_METRES,
+            self.size[0],
+            self.size[1],
+            self.cell,
             sorted(people, key=lambda p: p.id),
             cameras,
             sorted((cx, cy, v) for (cx, cy), v in totals.items()),
             DENSITY_WINDOW_SECONDS,
         )
+
+    def set_plan(self, room: tuple[float, float] | None) -> None:
+        """The floor people are placed on: your room (width, depth in metres) or, with None, the simulated
+        terminal. Density restarts, because its squares change size."""
+        with self._lock:
+            size, cell = (room, ROOM_CELL_METRES) if room else (FLOOR_SIZE, CELL_METRES)
+            if (size, cell) != (self.size, self.cell):
+                self.size, self.cell = size, cell
+                self._density.clear()
 
     def _sample_density(self, people: list[FloorPerson], now: float) -> None:  # caller holds the lock
         if now - self._last_density < DENSITY_STEP_SECONDS:
@@ -157,8 +169,8 @@ class FloorMap:
         self._last_density = now
         cells: dict[tuple[int, int], int] = defaultdict(int)
         for p in people:
-            if 0 <= p.x < FLOOR_SIZE[0] and 0 <= p.y < FLOOR_SIZE[1]:
-                cells[(int(p.x // CELL_METRES), int(p.y // CELL_METRES))] += 1
+            if 0 <= p.x < self.size[0] and 0 <= p.y < self.size[1]:
+                cells[(int(p.x // self.cell), int(p.y // self.cell))] += 1
         self._density.append((now, dict(cells)))
         while self._density and now - self._density[0][0] > DENSITY_WINDOW_SECONDS:
             self._density.popleft()

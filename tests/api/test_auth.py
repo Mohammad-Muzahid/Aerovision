@@ -72,6 +72,7 @@ def test_tampered_or_removed_user_cookie_is_rejected(app_auth):
     c = app_auth
     c.post("/api/v1/auth/setup", json={"username": "admin", "password": PW})
     cookie = c.cookies.get("av_session")
+    c.cookies.clear()  # only the tampered cookie is sent (some test clients keep both under one name)
     c.cookies.set("av_session", cookie[:-2] + ("00" if not cookie.endswith("00") else "11"))
     assert c.get("/api/v1/cameras").status_code == 401
 

@@ -1,12 +1,13 @@
 /**
- * Your floor plan: rooms placed side by side, walls drawn with the pencil, and where each camera is mounted.
+ * Your floor plan: rooms placed side by side, walls drawn with the pencil, doors, and where each camera is mounted.
  * Positions everywhere are metres from the top-left corner of the whole floor (x right, y down the map), the
  * same coordinates as calibration and live positions. `U` turns metres into map units.
  */
 export interface Room { id: string; name: string; x: number; y: number; width: number; depth: number }
 export interface Wall { x1: number; y1: number; x2: number; y2: number }
+export interface Door { x1: number; y1: number; x2: number; y2: number } // an opening on a wall, end to end
 export interface CameraPin { camera_id: string; x: number; y: number; heading: number } // heading: 0 = right, 90 = down
-export interface FloorLayout { rooms: Room[]; walls: Wall[]; cameras: CameraPin[] }
+export interface FloorLayout { rooms: Room[]; walls: Wall[]; doors: Door[]; cameras: CameraPin[] }
 export type Pt = [number, number]
 
 export interface FloorPlan extends FloorLayout {
@@ -19,7 +20,8 @@ export interface FloorPlan extends FloorLayout {
 }
 
 export const MAX_SIDE = 200
-export const DEFAULT_LAYOUT: FloorLayout = { rooms: [{ id: 'room-1', name: 'Room 1', x: 0, y: 0, width: 6, depth: 5 }], walls: [], cameras: [] }
+export const DEFAULT_LAYOUT: FloorLayout = { rooms: [{ id: 'room-1', name: 'Room 1', x: 0, y: 0, width: 6, depth: 5 }], walls: [], doors: [], cameras: [] }
+export const DOOR_WIDTH = 0.9 // metres: a door you place with one click
 
 const r3 = (v: number) => Math.round(v * 1000) / 1000
 
@@ -32,7 +34,7 @@ export function floorSize(l: FloorLayout): Pt {
 export function planFrom(layout: FloorLayout): FloorPlan {
   const [width, height] = floorSize(layout)
   const U = Math.min(1000 / width, 600 / height)
-  return { ...layout, width, height, U, viewW: width * U, viewH: height * U, grid: Math.max(width, height) > 40 ? 5 : 1 }
+  return { ...layout, doors: layout.doors ?? [], width, height, U, viewW: width * U, viewH: height * U, grid: Math.max(width, height) > 40 ? 5 : 1 }
 }
 
 /** The area two rooms share, in square metres (0 when they only touch). */
@@ -48,6 +50,7 @@ export function shiftLayout(l: FloorLayout, dx: number, dy: number): FloorLayout
   return {
     rooms: l.rooms.map((r) => ({ ...r, x: r3(r.x + dx), y: r3(r.y + dy) })),
     walls: l.walls.map((w) => ({ x1: r3(w.x1 + dx), y1: r3(w.y1 + dy), x2: r3(w.x2 + dx), y2: r3(w.y2 + dy) })),
+    doors: (l.doors ?? []).map((d) => ({ x1: r3(d.x1 + dx), y1: r3(d.y1 + dy), x2: r3(d.x2 + dx), y2: r3(d.y2 + dy) })),
     cameras: l.cameras.map((c) => ({ ...c, x: r3(c.x + dx), y: r3(c.y + dy) })),
   }
 }
@@ -91,6 +94,90 @@ export function wallSegments(l: FloorLayout): [Pt, Pt][] {
   }
   for (const w of l.walls) out.push([[w.x1, w.y1], [w.x2, w.y2]])
   return out
+}
+
+/** Merges [from, to] ranges that overlap or touch. */
+function mergeRanges(rs: Pt[]): Pt[] {
+  const out: Pt[] = []
+  for (const [a, b] of [...rs].sort((p, q) => p[0] - q[0])) {
+    const last = out[out.length - 1]
+    if (last && a <= last[1] + 0.001) last[1] = Math.max(last[1], b)
+    else out.push([a, b])
+  }
+  return out
+}
+
+/** Where a door lies along a wall, in metres from the wall's start, or null when it is not on that wall. */
+function doorSpan([a, b]: [Pt, Pt], d: Door): Pt | null {
+  const dx = b[0] - a[0], dy = b[1] - a[1]
+  const L = Math.hypot(dx, dy)
+  if (L < 0.01) return null
+  const along = (p: Pt) => ((p[0] - a[0]) * dx + (p[1] - a[1]) * dy) / L
+  const off = (p: Pt) => Math.abs((p[0] - a[0]) * dy - (p[1] - a[1]) * dx) / L
+  const p: Pt = [d.x1, d.y1], q: Pt = [d.x2, d.y2]
+  if (off(p) > 0.05 || off(q) > 0.05) return null
+  const s0 = Math.max(0, Math.min(along(p), along(q))), s1 = Math.min(L, Math.max(along(p), along(q)))
+  return s1 - s0 > 0.05 ? [s0, s1] : null
+}
+
+/**
+ * The walls to build: every room side (a side two rooms share counts once) plus the walls you drew, with a gap
+ * where each door is.
+ */
+export function solidWalls(l: FloorLayout): [Pt, Pt][] {
+  const rows = new Map<number, Pt[]>(), cols = new Map<number, Pt[]>()
+  const put = (m: Map<number, Pt[]>, k: number, r: Pt) => m.set(r3(k), [...(m.get(r3(k)) ?? []), r])
+  for (const r of l.rooms) {
+    put(rows, r.y, [r.x, r.x + r.width]); put(rows, r.y + r.depth, [r.x, r.x + r.width])
+    put(cols, r.x, [r.y, r.y + r.depth]); put(cols, r.x + r.width, [r.y, r.y + r.depth])
+  }
+  const whole: [Pt, Pt][] = []
+  rows.forEach((rs, y) => mergeRanges(rs).forEach(([a, b]) => whole.push([[a, y], [b, y]])))
+  cols.forEach((rs, x) => mergeRanges(rs).forEach(([a, b]) => whole.push([[x, a], [x, b]])))
+  for (const w of l.walls) whole.push([[w.x1, w.y1], [w.x2, w.y2]])
+  const out: [Pt, Pt][] = []
+  for (const seg of whole) {
+    const [a, b] = seg
+    const L = Math.hypot(b[0] - a[0], b[1] - a[1])
+    if (L < 0.05) continue
+    const gaps = mergeRanges((l.doors ?? []).map((d) => doorSpan(seg, d)).filter((g): g is Pt => g !== null))
+    const at = (s: number): Pt => [r3(a[0] + ((b[0] - a[0]) * s) / L), r3(a[1] + ((b[1] - a[1]) * s) / L)]
+    let from = 0
+    for (const [g0, g1] of gaps) {
+      if (g0 - from > 0.05) out.push([at(from), at(g0)])
+      from = Math.max(from, g1)
+    }
+    if (L - from > 0.05) out.push([at(from), at(L)])
+  }
+  return out
+}
+
+/**
+ * A door on the wall nearest `a` (within `reach` metres). With `b` (where you let go after dragging along the
+ * wall) the door runs from a to b; otherwise it is `width` metres wide, centred where you clicked.
+ */
+export function placeDoor(l: FloorLayout, a: Pt, b: Pt | null = null, width = DOOR_WIDTH, reach = 0.75): Door | null {
+  let best: { seg: [Pt, Pt]; d: number } | null = null
+  for (const seg of wallSegments(l)) {
+    const at = nearestOn(seg, a)
+    const d = Math.hypot(at[0] - a[0], at[1] - a[1])
+    if (!best || d < best.d) best = { seg, d }
+  }
+  if (!best || best.d > reach) return null
+  const [p, q] = best.seg
+  const L = Math.hypot(q[0] - p[0], q[1] - p[1])
+  if (L < 0.3) return null
+  const along = (c: Pt) => Math.max(0, Math.min(L, ((c[0] - p[0]) * (q[0] - p[0]) + (c[1] - p[1]) * (q[1] - p[1])) / L))
+  const step = (v: number) => Math.max(0, Math.min(L, Math.round(v * 20) / 20)) // ends land on 5 cm
+  let s0 = step(along(a)), s1 = b ? step(along(b)) : s0
+  if (Math.abs(s1 - s0) < 0.3) {
+    const w = Math.min(width, L)
+    s0 = Math.max(0, Math.min(L - w, step(s0 - w / 2)))
+    s1 = s0 + w
+  }
+  const pt = (s: number): Pt => [r3(p[0] + ((q[0] - p[0]) * s) / L), r3(p[1] + ((q[1] - p[1]) * s) / L)]
+  const [x1, y1] = pt(Math.min(s0, s1)), [x2, y2] = pt(Math.max(s0, s1))
+  return { x1, y1, x2, y2 }
 }
 
 function nearestOn([a, b]: [Pt, Pt], p: Pt): Pt {

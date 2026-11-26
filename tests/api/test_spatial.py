@@ -54,15 +54,19 @@ def test_floor_plan_round_trip_sets_the_floor_size(client, tmp_path):
     plan = {
         "rooms": [ROOM, {**ROOM, "id": "hall", "name": "Hall", "x": 5.5, "width": 3}],
         "walls": [{"x1": 2, "y1": 0, "x2": 2, "y2": 3}],
+        "doors": [{"x1": 5.5, "y1": 1, "x2": 5.5, "y2": 1.9}],
         "cameras": [{"camera_id": "cam-x", "x": 0.1, "y": 2, "heading": 0}],
     }
     r = client.put("/api/v1/spatial/layout", json=plan)
     assert r.status_code == 200, r.text
     assert (tmp_path / "floor_layout.json").is_file()
+    assert client.get("/api/v1/spatial/layout").json()["doors"] == plan["doors"]
     spatial = client.get("/api/v1/spatial").json()
     assert (spatial["width"], spatial["height"], spatial["cell"]) == (8.5, 4.0, 0.5)
     overlap = {**plan, "rooms": [ROOM, {**ROOM, "id": "hall", "x": 2}]}
     assert client.put("/api/v1/spatial/layout", json=overlap).status_code == 422
+    narrow = {**plan, "doors": [{"x1": 1, "y1": 0, "x2": 1.1, "y2": 0}]}
+    assert client.put("/api/v1/spatial/layout", json=narrow).status_code == 422
 
 
 def test_adding_a_room_on_the_left_moves_calibrations_with_the_floor(client):

@@ -10,9 +10,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
   - **Add room**: name, width and depth, placed against the right, left, front or back of another room and lined up with it. Rooms may share a wall but not overlap. A room on the left or behind moves the whole floor right or down, and saved calibrations move with it, so cameras keep mapping to the same spots.
   - **Pencil**: click where a wall starts and where it ends; keep clicking to chain walls, Esc or double-click to stop. Points snap to 10 cm, to room corners and wall ends, and to straight lines within 8°.
   - **Place a camera**: click where it is mounted. Within 0.75 m of a wall it snaps onto the wall, facing into the room; turn it in 15° steps or remove it. Placed cameras show at that spot on every map and in 3D, even before calibration.
-  - Select a room, wall or camera to rename, resize or remove it; Undo, Discard and Save floor plan.
+  - **Door**: click on a wall for a 0.9 m door, or press on a wall and drag along it for any width (ends land on 5 cm). Works on room sides and drawn walls; the plan shows the opening and the door swing.
+  - Select a room, wall, door or camera to rename, resize or remove it; Undo, Discard and Save floor plan.
 - The floor plan is saved to `data/floor_layout.json` (`GET`/`PUT /api/v1/spatial/layout`, saving is admin only). A room size saved by 1.0.1 becomes Room 1.
-- The 3D view draws every room, the walls you drew as see-through panels, and room names on the floor.
+- The 3D view builds every room side as a see-through wall (a side two rooms share is built once) along with the walls you drew, leaves an opening at each door with the wall continuing above it, and paints room names on the floor.
 
 ### Removed
 - The simulated terminal (demo map, its zones and planned camera positions) and the `floor_plan`, `room_width` and `room_depth` settings.

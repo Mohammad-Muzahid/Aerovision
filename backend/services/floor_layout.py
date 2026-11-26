@@ -1,4 +1,4 @@
-"""Your floor plan: rooms placed side by side, walls drawn with the pencil, and where each camera is mounted.
+"""Your floor plan: rooms side by side, walls drawn with the pencil, doors, and where each camera is mounted.
 
 Positions are metres from the top-left corner of the whole floor (x to the right, y down the map), the same
 coordinates as calibration and live positions. Saved to ``data/floor_layout.json`` next to the cameras.
@@ -9,6 +9,7 @@ from __future__ import annotations
 from pydantic import BaseModel, Field, model_validator
 
 MAX_SIDE = 200.0  # metres; the whole floor fits in this square
+DOOR_MIN, DOOR_MAX = 0.3, 20.0  # metres wide
 OVERLAP_M2 = 0.01  # rooms may touch (share a wall) but not overlap
 
 
@@ -28,6 +29,21 @@ class Wall(BaseModel):
     y2: float = Field(ge=0, le=MAX_SIDE)
 
 
+class Door(BaseModel):
+    """A doorway: an opening on a wall from (x1, y1) to (x2, y2)."""
+
+    x1: float = Field(ge=0, le=MAX_SIDE)
+    y1: float = Field(ge=0, le=MAX_SIDE)
+    x2: float = Field(ge=0, le=MAX_SIDE)
+    y2: float = Field(ge=0, le=MAX_SIDE)
+
+    @model_validator(mode="after")
+    def _width(self) -> Door:
+        if not DOOR_MIN <= ((self.x2 - self.x1) ** 2 + (self.y2 - self.y1) ** 2) ** 0.5 <= DOOR_MAX:
+            raise ValueError("A door must be 0.3 to 20 m wide")
+        return self
+
+
 class CameraPin(BaseModel):
     """Where a camera is mounted and which way it looks (degrees, 0 = right on the map, 90 = down)."""
 
@@ -40,6 +56,7 @@ class CameraPin(BaseModel):
 class FloorLayout(BaseModel):
     rooms: list[Room] = Field(min_length=1, max_length=20)
     walls: list[Wall] = Field(default_factory=list, max_length=300)
+    doors: list[Door] = Field(default_factory=list, max_length=200)
     cameras: list[CameraPin] = Field(default_factory=list, max_length=50)
 
     @model_validator(mode="after")

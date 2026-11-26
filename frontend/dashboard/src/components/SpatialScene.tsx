@@ -3,9 +3,10 @@ import { Canvas, useThree } from '@react-three/fiber'
 import { useEffect, useMemo, useState } from 'react'
 import * as THREE from 'three'
 import type { Spatial } from '../api/types'
-import { wallSegments, type FloorPlan } from '../config/floorPlan'
+import { type FloorPlan, solidWalls } from '../config/floorPlan'
 import { tokens } from '../theme/tokens'
 import { CctvIcon } from './CctvIcon'
+import { DOOR_COLOUR } from './FloorMapView'
 import { type CameraTone, placeCameras, TONE_COLOUR, TONE_LABEL } from './cctv'
 
 export type View = 'perspective' | 'top'
@@ -15,6 +16,19 @@ const placer = (W: number, H: number): At => (x, y, h = 0) => [x - W / 2, h, y -
 const LABEL_Z: [number, number] = [20, 0]
 const ROOM_HEIGHT = 2.6 // metres: wall height
 const WALL_THICKNESS = 0.12
+const DOOR_HEIGHT = 2.1 // metres: the wall continues above a door
+
+/** A see-through wall panel from (x1, y1) to (x2, y2), between heights h0 and h1. */
+function WallPanel({ a, b, h0, h1, at, opacity }: { a: [number, number]; b: [number, number]; h0: number; h1: number; at: At; opacity: number }) {
+  const len = Math.hypot(b[0] - a[0], b[1] - a[1])
+  if (len < 0.05) return null
+  return (
+    <mesh position={at((a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (h0 + h1) / 2)} rotation={[0, -Math.atan2(b[1] - a[1], b[0] - a[0]), 0]}>
+      <boxGeometry args={[len, h1 - h0, WALL_THICKNESS]} />
+      <meshStandardMaterial color="#5b6f8f" transparent opacity={opacity} depthWrite={false} />
+    </mesh>
+  )
+}
 
 function ViewSetter({ view, size }: { view: View; size: number }) {
   const { camera } = useThree()
@@ -79,7 +93,7 @@ export function SpatialScene({ data, view, showDensity, cameraName, onCamera, to
   const at = placer(W, H)
   const size = Math.max(W, H * 1.9)
   const iconHeight = ROOM_HEIGHT - 0.2
-  const outline = wallSegments({ ...plan, walls: [] })
+  const walls = useMemo(() => solidWalls(plan), [plan])
   const maxDensity = Math.max(1, ...(data?.density.map((d) => d.person_seconds) ?? [1]))
   // HTML labels wait until the canvas is set up: drei rebuilds a label made earlier, and the rebuilt one stays empty
   const [ready, setReady] = useState(false)
@@ -108,20 +122,14 @@ export function SpatialScene({ data, view, showDensity, cameraName, onCamera, to
         </bufferGeometry>
         <lineBasicMaterial color="#22324d" />
       </lineSegments>
-      {/* room sides as outlines, so you can see in; the walls you drew as see-through panels */}
-      {outline.map(([[x, y], [nx, ny]], i) => (
-        <Line key={`o${i}`} points={[at(x, y), at(x, y, ROOM_HEIGHT), at(nx, ny, ROOM_HEIGHT), at(nx, ny)]} color="#3b4a63" lineWidth={1} />
+      {/* every room side and every wall you drew, as see-through panels with a gap at each door */}
+      {walls.map(([a, b], i) => <WallPanel key={`w${i}`} a={a} b={b} h0={0} h1={ROOM_HEIGHT} at={at} opacity={0.45} />)}
+      {plan.doors.map((d, i) => (
+        <group key={`d${i}`}>
+          <WallPanel a={[d.x1, d.y1]} b={[d.x2, d.y2]} h0={DOOR_HEIGHT} h1={ROOM_HEIGHT} at={at} opacity={0.45} />
+          <Line points={[at(d.x1, d.y1), at(d.x1, d.y1, DOOR_HEIGHT), at(d.x2, d.y2, DOOR_HEIGHT), at(d.x2, d.y2)]} color={DOOR_COLOUR} lineWidth={2} />
+        </group>
       ))}
-      {plan.walls.map((w, i) => {
-        const len = Math.hypot(w.x2 - w.x1, w.y2 - w.y1)
-        if (len < 0.05) return null
-        return (
-          <mesh key={`w${i}`} position={at((w.x1 + w.x2) / 2, (w.y1 + w.y2) / 2, ROOM_HEIGHT / 2)} rotation={[0, -Math.atan2(w.y2 - w.y1, w.x2 - w.x1), 0]}>
-            <boxGeometry args={[len, ROOM_HEIGHT, WALL_THICKNESS]} />
-            <meshStandardMaterial color="#5b6f8f" transparent opacity={0.55} depthWrite={false} />
-          </mesh>
-        )
-      })}
       {data?.cameras.map((c) => c.coverage.length > 2 && <Coverage key={c.camera_id} points={c.coverage} W={W} H={H} at={at} />)}
       {/* one icon per camera: where you placed it, or where its calibration puts it */}
       {ready && placeCameras(plan.cameras, data?.cameras ?? [], cameraName, [W, H]).map((c) => {

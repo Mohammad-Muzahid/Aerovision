@@ -13,6 +13,7 @@ import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
 import Tooltip from '@mui/material/Tooltip'
 import Typography from '@mui/material/Typography'
 import AddHomeOutlined from '@mui/icons-material/AddHomeOutlined'
+import DoorFrontOutlined from '@mui/icons-material/DoorFrontOutlined'
 import EditOutlined from '@mui/icons-material/EditOutlined'
 import NearMeOutlined from '@mui/icons-material/NearMeOutlined'
 import RotateLeft from '@mui/icons-material/RotateLeft'
@@ -23,23 +24,24 @@ import { useEffect, useMemo, useState } from 'react'
 import { api } from '../api/client'
 import type { Camera } from '../api/types'
 import {
-  addRoom, type FloorLayout, type FloorPlan, mountCamera, overlapping, planFrom, type Pt, type Side, snapPoint,
+  addRoom, type Door, type FloorLayout, type FloorPlan, mountCamera, overlapping, placeDoor, planFrom, type Pt, type Side, snapPoint,
 } from '../config/floorPlan'
 import { tokens } from '../theme/tokens'
 import { CctvGlyph } from './CctvIcon'
 import { cameraTone, TONE_COLOUR } from './cctv'
-import { PlanShapes, WALL_COLOUR } from './FloorMapView'
+import { DOOR_COLOUR, PlanShapes, WALL_COLOUR } from './FloorMapView'
 
-type Tool = 'select' | 'wall' | 'camera'
-type Selection = { kind: 'room'; id: string } | { kind: 'wall'; i: number } | { kind: 'camera'; id: string } | null
+type Tool = 'select' | 'wall' | 'door' | 'camera'
+type Selection = { kind: 'room'; id: string } | { kind: 'wall'; i: number } | { kind: 'door'; i: number } | { kind: 'camera'; id: string } | null
 
 const SIDES: { v: Side; label: string }[] = [
   { v: 'right', label: 'Right of it' }, { v: 'left', label: 'Left of it' },
   { v: 'front', label: 'In front (below on the map)' }, { v: 'behind', label: 'Behind (above on the map)' },
 ]
 const HINT: Record<Tool, string> = {
-  select: 'Click a room, wall or camera to change or remove it.',
+  select: 'Click a room, wall, door or camera to change or remove it.',
   wall: 'Pencil: click where a wall starts, then where it ends. Keep clicking to draw the next wall from there; press Esc or double-click to stop. Points snap to 10 cm, to room corners and to straight lines.',
+  door: 'Door: click on a wall for a 0.9 m door, or press on a wall and drag along it to draw a door of any width. Room sides count as walls.',
   camera: 'Click where the camera is mounted. Near a wall it snaps onto the wall, facing into the room; turn it with the rotate buttons.',
 }
 const len = (a: Pt, b: Pt) => Math.hypot(b[0] - a[0], b[1] - a[1])
@@ -96,6 +98,7 @@ export function FloorEditor({ saved, cameras, onSaved }: { saved: FloorLayout; c
   const [sel, setSel] = useState<Selection>(null)
   const [from, setFrom] = useState<Pt | null>(null) // pencil: where the wall being drawn starts
   const [hover, setHover] = useState<Pt | null>(null)
+  const [doorFrom, setDoorFrom] = useState<Pt | null>(null) // door tool: where you pressed on the wall
   const [placing, setPlacing] = useState<string>(cameras[0]?.id ?? '')
   const [adding, setAdding] = useState(false)
   const [busy, setBusy] = useState(false)
@@ -122,7 +125,7 @@ export function FloorEditor({ saved, cameras, onSaved }: { saved: FloorLayout; c
     setSel(null)
     setFrom(null)
   }
-  const stopDrawing = () => { setFrom(null); setHover(null) }
+  const stopDrawing = () => { setFrom(null); setHover(null); setDoorFrom(null) }
 
   const toMetres = (e: React.MouseEvent<SVGSVGElement>): Pt | null => {
     const svg = e.currentTarget
@@ -138,6 +141,7 @@ export function FloorEditor({ saved, cameras, onSaved }: { saved: FloorLayout; c
     const p = toMetres(e)
     if (!p) return
     if (tool === 'select') { setSel(null); return }
+    if (tool === 'door') return // placed on mouse up
     if (tool === 'wall') {
       const at = snapPoint(draft, p, from)
       if (!from) { setFrom(at); return }
@@ -155,14 +159,33 @@ export function FloorEditor({ saved, cameras, onSaved }: { saved: FloorLayout; c
     if (next) setPlacing(next.id)
   }
   const onMove = (e: React.MouseEvent<SVGSVGElement>) => {
+    if (tool === 'door') { setHover(toMetres(e)); return }
     if (tool !== 'wall' || !from) return
     const p = toMetres(e)
     if (p) setHover(snapPoint(draft, p, from))
   }
+  const onDown = (e: React.MouseEvent<SVGSVGElement>) => {
+    if (tool !== 'door' || e.button !== 0) return
+    const p = toMetres(e)
+    if (!p) return
+    if (!placeDoor(draft, p)) { setError('Click on or next to a wall (a room side or a wall you drew) to put a door there'); return }
+    setDoorFrom(p)
+  }
+  const onUp = (e: React.MouseEvent<SVGSVGElement>) => {
+    if (tool !== 'door' || !doorFrom) return
+    const d = placeDoor(draft, doorFrom, toMetres(e))
+    setDoorFrom(null)
+    if (!d) return
+    change({ ...draft, doors: [...draft.doors, d] })
+    setSel({ kind: 'door', i: draft.doors.length })
+  }
+  // what the door tool would place now: while dragging, from the press to the pointer; otherwise a 0.9 m door
+  const ghost: Door | null = tool === 'door' && hover ? placeDoor(draft, doorFrom ?? hover, doorFrom ? hover : null) : null
 
   const remove = () => {
     if (!sel) return
     if (sel.kind === 'wall') change({ ...draft, walls: draft.walls.filter((_, i) => i !== sel.i) })
+    if (sel.kind === 'door') change({ ...draft, doors: draft.doors.filter((_, i) => i !== sel.i) })
     if (sel.kind === 'camera') change({ ...draft, cameras: draft.cameras.filter((c) => c.camera_id !== sel.id) })
     if (sel.kind === 'room') {
       if (draft.rooms.length === 1) { setError('Keep at least one room'); return }
@@ -190,6 +213,14 @@ export function FloorEditor({ saved, cameras, onSaved }: { saved: FloorLayout; c
     if (clash) { setError(`That size would overlap ${clash.name}`); return }
     change(next)
   }
+  const resizeDoor = (i: number, w: number) => {
+    const d = draft.doors[i]
+    const L = Math.hypot(d.x2 - d.x1, d.y2 - d.y1)
+    const [cx, cy, ux, uy] = [(d.x1 + d.x2) / 2, (d.y1 + d.y2) / 2, (d.x2 - d.x1) / L, (d.y2 - d.y1) / L]
+    const r = (v: number) => Math.max(0, Math.round(v * 1000) / 1000)
+    const next = { x1: r(cx - (ux * w) / 2), y1: r(cy - (uy * w) / 2), x2: r(cx + (ux * w) / 2), y2: r(cy + (uy * w) / 2) }
+    change({ ...draft, doors: draft.doors.map((x, j) => (j === i ? next : x)) })
+  }
   const save = async () => {
     setBusy(true)
     setError(null)
@@ -208,6 +239,7 @@ export function FloorEditor({ saved, cameras, onSaved }: { saved: FloorLayout; c
 
   const room = sel?.kind === 'room' ? draft.rooms.find((r) => r.id === sel.id) : undefined
   const wall = sel?.kind === 'wall' ? draft.walls[sel.i] : undefined
+  const door = sel?.kind === 'door' ? draft.doors[sel.i] : undefined
   const pin = sel?.kind === 'camera' ? draft.cameras.find((c) => c.camera_id === sel.id) : undefined
 
   return (
@@ -217,6 +249,7 @@ export function FloorEditor({ saved, cameras, onSaved }: { saved: FloorLayout; c
           onChange={(_, v: Tool | null) => { if (v) { setTool(v); stopDrawing(); if (v !== 'select') setSel(null) } }}>
           <ToggleButton value="select" aria-label="Select" title="Select"><NearMeOutlined fontSize="small" /></ToggleButton>
           <ToggleButton value="wall" aria-label="Draw walls" title="Pencil: draw walls"><EditOutlined fontSize="small" /></ToggleButton>
+          <ToggleButton value="door" aria-label="Doors" title="Door: click or drag on a wall"><DoorFrontOutlined fontSize="small" /></ToggleButton>
           <ToggleButton value="camera" aria-label="Place a camera" title="Place a camera"><VideocamOutlined fontSize="small" /></ToggleButton>
         </ToggleButtonGroup>
         {tool === 'camera' && (
@@ -237,14 +270,24 @@ export function FloorEditor({ saved, cameras, onSaved }: { saved: FloorLayout; c
       {error && <Alert severity="error" sx={{ mx: 2, mt: 1 }} onClose={() => setError(null)}>{error}</Alert>}
 
       <Box sx={{ p: 2 }}>
-        <Box component="svg" viewBox={`-20 -20 ${plan.viewW + 40} ${plan.viewH + 40}`} onClick={onClick} onMouseMove={onMove}
+        <Box component="svg" viewBox={`-20 -20 ${plan.viewW + 40} ${plan.viewH + 40}`} onClick={onClick} onMouseMove={onMove} onMouseDown={onDown} onMouseUp={onUp}
+          onMouseLeave={() => { if (tool === 'door') { setHover(null); setDoorFrom(null) } }}
           onDoubleClick={stopDrawing} onContextMenu={(e) => { if (from) { e.preventDefault(); stopDrawing() } }}
           aria-label="Floor plan editor"
           sx={{ display: 'block', width: '100%', height: 'auto', maxHeight: 560, bgcolor: tokens.bg, borderRadius: 1, border: `1px solid ${tokens.border}`,
             cursor: tool === 'select' ? 'default' : 'crosshair', fontFamily: tokens.fontSans, userSelect: 'none' }}>
           <PlanShapes plan={plan} selectedRoom={room?.id} selectedWall={sel?.kind === 'wall' ? sel.i : null}
             onRoom={tool === 'select' ? (id) => setSel({ kind: 'room', id }) : undefined}
-            onWall={tool === 'select' ? (i) => setSel({ kind: 'wall', i }) : undefined} />
+            onWall={tool === 'select' ? (i) => setSel({ kind: 'wall', i }) : undefined}
+            selectedDoor={sel?.kind === 'door' ? sel.i : null} onDoor={tool === 'select' ? (i) => setSel({ kind: 'door', i }) : undefined} />
+          {ghost && (
+            <g style={{ pointerEvents: 'none' }}>
+              <line x1={ghost.x1 * U} y1={ghost.y1 * U} x2={ghost.x2 * U} y2={ghost.y2 * U} stroke={DOOR_COLOUR} strokeWidth={8} strokeOpacity={doorFrom ? 0.9 : 0.45} strokeLinecap="round" />
+              <text x={((ghost.x1 + ghost.x2) / 2) * U + 10} y={((ghost.y1 + ghost.y2) / 2) * U - 10} fill={tokens.text} fontSize="12" fontFamily={tokens.fontMono}>
+                {Math.hypot(ghost.x2 - ghost.x1, ghost.y2 - ghost.y1).toFixed(2)} m
+              </text>
+            </g>
+          )}
           {from && (
             <g style={{ pointerEvents: 'none' }}>
               {hover && len(from, hover) >= 0.05 && (
@@ -296,6 +339,16 @@ export function FloorEditor({ saved, cameras, onSaved }: { saved: FloorLayout; c
             <>
               <Typography variant="body2">Wall · {len([wall.x1, wall.y1], [wall.x2, wall.y2]).toFixed(2)} m long</Typography>
               <Button size="small" color="error" onClick={remove}>Remove wall</Button>
+            </>
+          )}
+          {door && sel?.kind === 'door' && (
+            <>
+              <Typography variant="body2">Door</Typography>
+              <TextField key={`dw-${sel.i}-${door.x1}-${door.y1}-${door.x2}`} size="small" type="number" label="Width (m)" sx={{ width: 110 }}
+                defaultValue={Math.round(Math.hypot(door.x2 - door.x1, door.y2 - door.y1) * 100) / 100}
+                onBlur={(e) => { const v = Number(e.target.value); if (v >= 0.3 && v <= 20) resizeDoor(sel.i, v) }}
+                slotProps={{ htmlInput: { min: 0.3, max: 20, step: 0.05 } }} />
+              <Button size="small" color="error" onClick={remove}>Remove door</Button>
             </>
           )}
           {pin && (

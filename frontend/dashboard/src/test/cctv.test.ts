@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { placeCameras } from '../components/cctv'
-import { addRoom, DEFAULT_LAYOUT, mountCamera, planFrom, snapPoint, type FloorLayout } from '../config/floorPlan'
+import { addRoom, DEFAULT_LAYOUT, mountCamera, placeDoor, planFrom, snapPoint, solidWalls, type FloorLayout } from '../config/floorPlan'
 
 const coverage: [number, number][] = [[2, 3], [1.8, 1.5], [4.2, 1.5], [4, 3]] // bottom row of the image first
 
@@ -66,5 +66,28 @@ describe('floor plan', () => {
     expect(snapPoint(DEFAULT_LAYOUT, [5.9, 0.15])).toEqual([6, 0])
     expect(snapPoint(DEFAULT_LAYOUT, [2.04, 3.33])).toEqual([2, 3.3])
     expect(snapPoint(DEFAULT_LAYOUT, [4.02, 3.2], [2, 3])).toEqual([4, 3]) // nearly horizontal: kept level
+  })
+})
+
+describe('walls and doors', () => {
+  const two = addRoom(DEFAULT_LAYOUT, 'room-1', 'right', 3, 5, 'Store')
+  if ('error' in two) throw new Error(two.error)
+  it('every room side is a wall, and a side two rooms share is built once', () => {
+    const walls = solidWalls(two.layout)
+    const at6 = walls.filter(([a, b]) => a[0] === 6 && b[0] === 6)
+    expect(at6).toEqual([[[6, 0], [6, 5]]])
+    expect(walls.filter(([a, b]) => a[1] === 0 && b[1] === 0)).toEqual([[[0, 0], [9, 0]]]) // top sides merge into one
+  })
+  it('a click on a wall puts a 0.9 m door there; a drag along it sets the width', () => {
+    expect(placeDoor(two.layout, [6.2, 2])).toEqual({ x1: 6, y1: 1.55, x2: 6, y2: 2.45 })
+    expect(placeDoor(two.layout, [6, 1], [6.1, 3])).toEqual({ x1: 6, y1: 1, x2: 6, y2: 3 })
+    expect(placeDoor(two.layout, [3, 0.05], null)).toEqual({ x1: 2.55, y1: 0, x2: 3.45, y2: 0 })
+    expect(placeDoor(two.layout, [3, 2.5])).toBeNull() // middle of a room: no wall near
+    expect(placeDoor(two.layout, [0.1, 0.1])?.x1).toBe(0) // near a corner: kept on the wall
+  })
+  it('a door leaves a gap in its wall', () => {
+    const door = placeDoor(two.layout, [6, 2])!
+    const walls = solidWalls({ ...two.layout, doors: [door] })
+    expect(walls.filter(([a, b]) => a[0] === 6 && b[0] === 6)).toEqual([[[6, 0], [6, 1.55]], [[6, 2.45], [6, 5]]])
   })
 })

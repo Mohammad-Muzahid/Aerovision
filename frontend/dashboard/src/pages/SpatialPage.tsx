@@ -123,7 +123,7 @@ export function SpatialPage() {
         <Panel title="Floor plan" flush
           subtitle={`${plan.rooms.length} room(s) · ${plan.width} m × ${plan.height} m overall · ${plan.walls.length} wall(s) drawn · ${plan.cameras.length} camera(s) placed`}>
           {plan.loaded ? (
-            <FloorEditor key={JSON.stringify({ r: plan.rooms, w: plan.walls, c: plan.cameras })} saved={{ rooms: plan.rooms, walls: plan.walls, cameras: plan.cameras }}
+            <FloorEditor key={JSON.stringify({ r: plan.rooms, w: plan.walls, d: plan.doors, c: plan.cameras })} saved={{ rooms: plan.rooms, walls: plan.walls, doors: plan.doors, cameras: plan.cameras }}
               cameras={cameras} onSaved={() => { setPlanNonce((n) => n + 1); setRefresh((n) => n + 1) }} />
           ) : (
             <Typography variant="caption" color="text.secondary" sx={{ p: 2, display: 'block' }}>Loading the floor plan…</Typography>

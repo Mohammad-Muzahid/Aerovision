@@ -1,18 +1,43 @@
 import Box from '@mui/material/Box'
 import Typography from '@mui/material/Typography'
 import type { Spatial } from '../api/types'
-import type { FloorPlan } from '../config/floorPlan'
+import { type Door, type FloorPlan, roomAt } from '../config/floorPlan'
 import { tokens } from '../theme/tokens'
 import { CctvGlyph } from './CctvIcon'
 import { type CameraTone, placeCameras, TONE_COLOUR, TONE_LABEL } from './cctv'
 
 const ROOM_FILL = 'rgba(56, 189, 248, 0.05)'
 export const WALL_COLOUR = '#8aa0bf'
+export const DOOR_COLOUR = '#d6b98c' // warm wood tone: not a status colour
 
-/** The plan itself, in map units: grid, rooms (with name and size) and the walls you drew. */
-export function PlanShapes({ plan, selectedRoom, selectedWall, onRoom, onWall }: {
-  plan: FloorPlan; selectedRoom?: string | null; selectedWall?: number | null
-  onRoom?: (id: string) => void; onWall?: (i: number) => void
+/** A doorway: a gap in the wall, the door leaf and its swing, opening into a room where there is one. */
+function DoorMark({ d, plan, selected, onClick }: { d: Door; plan: FloorPlan; selected: boolean; onClick?: () => void }) {
+  const U = plan.U
+  const w = Math.hypot(d.x2 - d.x1, d.y2 - d.y1)
+  if (w < 0.05) return null
+  const ux = (d.x2 - d.x1) / w, uy = (d.y2 - d.y1) / w
+  const mid: [number, number] = [(d.x1 + d.x2) / 2, (d.y1 + d.y2) / 2]
+  let s = 1 // swing to the side with a room
+  if (!roomAt(plan, [mid[0] - uy * 0.3, mid[1] + ux * 0.3]) && roomAt(plan, [mid[0] + uy * 0.3, mid[1] - ux * 0.3])) s = -1
+  const leaf: [number, number] = [d.x1 - uy * w * s, d.y1 + ux * w * s]
+  const colour = selected ? tokens.accent : DOOR_COLOUR
+  return (
+    <g onClick={onClick ? (e) => { e.stopPropagation(); onClick() } : undefined} style={{ cursor: onClick ? 'pointer' : undefined }}>
+      <title>{`Door · ${w.toFixed(2)} m wide`}</title>
+      {onClick && <line x1={d.x1 * U} y1={d.y1 * U} x2={d.x2 * U} y2={d.y2 * U} stroke="transparent" strokeWidth={18} />}
+      <line x1={d.x1 * U} y1={d.y1 * U} x2={d.x2 * U} y2={d.y2 * U} stroke={tokens.bg} strokeWidth={8} />
+      <path d={`M${d.x2 * U} ${d.y2 * U}A${w * U} ${w * U} 0 0 ${s > 0 ? 1 : 0} ${leaf[0] * U} ${leaf[1] * U}`} fill="none"
+        stroke={colour} strokeOpacity={0.6} strokeWidth={1.2} strokeDasharray="4 3" />
+      <line x1={d.x1 * U} y1={d.y1 * U} x2={leaf[0] * U} y2={leaf[1] * U} stroke={colour} strokeWidth={selected ? 3 : 2} strokeLinecap="round" />
+      {[[d.x1, d.y1], [d.x2, d.y2]].map(([x, y], i) => <circle key={i} cx={x * U} cy={y * U} r={3} fill={colour} />)}
+    </g>
+  )
+}
+
+/** The plan itself, in map units: grid, rooms (with name and size), the walls you drew and the doors. */
+export function PlanShapes({ plan, selectedRoom, selectedWall, selectedDoor, onRoom, onWall, onDoor }: {
+  plan: FloorPlan; selectedRoom?: string | null; selectedWall?: number | null; selectedDoor?: number | null
+  onRoom?: (id: string) => void; onWall?: (i: number) => void; onDoor?: (i: number) => void
 }) {
   const U = plan.U
   const step = plan.grid * U
@@ -42,6 +67,7 @@ export function PlanShapes({ plan, selectedRoom, selectedWall, onRoom, onWall }:
             strokeWidth={i === selectedWall ? 6 : 5} strokeLinecap="round" />
         </g>
       ))}
+      {plan.doors.map((d, i) => <DoorMark key={`d${i}`} d={d} plan={plan} selected={i === selectedDoor} onClick={onDoor ? () => onDoor(i) : undefined} />)}
       <text x={plan.viewW - 6} y={plan.viewH - 6} textAnchor="end" fill={tokens.textFaint} fontSize="11" style={{ pointerEvents: 'none' }}>grid {plan.grid} m</text>
     </g>
   )

@@ -41,9 +41,6 @@ class RuntimeConfig(BaseModel):
     ai_vision_model: str = Field(min_length=1, max_length=80, pattern=r"^[\w.:\-/]+$")
     privacy_blur: bool
     ai_brain: Literal["ollama", "claude", "codex", "gemini"] = "ollama"
-    floor_plan: Literal["terminal", "room"] = "terminal"
-    room_width: float = Field(default=6.0, ge=2, le=60)  # metres, left to right on the map
-    room_depth: float = Field(default=5.0, ge=2, le=60)  # metres, top to bottom on the map
     history_retention_days: int = Field(ge=1, le=3650)
 
     @field_validator("model_weights")
@@ -84,9 +81,6 @@ class RuntimeSettings:
             over_capacity_after=m._over_after, clear_after=m._clear_after, timezone=s.timezone,
             ai_chat_model=s.ai_chat_model, ai_vision_model=s.ai_vision_model, privacy_blur=s.privacy_blur,
             ai_brain=s.ai_brain,  # type: ignore[arg-type]
-            floor_plan=s.floor_plan,  # type: ignore[arg-type]
-            room_width=s.room_width,
-            room_depth=s.room_depth,
             history_retention_days=s.history_retention_days,
         )  # fmt: skip
 
@@ -94,7 +88,10 @@ class RuntimeSettings:
         if not self._store.is_file():
             return
         try:
-            saved = {**self.current().model_dump(), **json.loads(self._store.read_text())}
+            raw = json.loads(self._store.read_text())
+            if raw.get("floor_plan") == "room":  # older versions kept one room size here; it becomes Room 1
+                self._cameras.seed_layout(float(raw["room_width"]), float(raw["room_depth"]))
+            saved = {**self.current().model_dump(), **raw}
             self._apply(RuntimeConfig.model_validate(saved), restart=False)
         except (OSError, ValueError) as exc:
             log.error("saved settings ignored", extra={"path": str(self._store), "error": str(exc)})
@@ -112,7 +109,6 @@ class RuntimeSettings:
         s = self._settings
         live = (
             "reid_threshold", "timezone", "ai_chat_model", "ai_vision_model", "privacy_blur", "ai_brain",
-            "floor_plan", "room_width", "room_depth",
         )  # fmt: skip
         for name in (*DETECTION_FIELDS, *live, "history_retention_days"):
             setattr(s, name, getattr(cfg, name))
@@ -125,7 +121,6 @@ class RuntimeSettings:
         if copilot is not None:
             copilot.llm.chat_model, copilot.llm.vision_model = cfg.ai_chat_model, cfg.ai_vision_model
             copilot.copilot.ctx.timezone = cfg.timezone
-        self._cameras.floor.set_plan((cfg.room_width, cfg.room_depth) if cfg.floor_plan == "room" else None)
         if restart:
             self._cameras.restart_live()
 

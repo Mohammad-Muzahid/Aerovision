@@ -50,6 +50,7 @@ def person(tid, x1, y1, x2, y2):
 
 def test_floor_map_fuses_one_identity_seen_by_two_cameras():
     floor = FloorMap()
+    floor.set_size((40.0, 30.0))
     floor.set_calibration(solve("a", IMG, FLOOR))
     floor.set_calibration(solve("b", IMG, FLOOR))
     # foot point at image (0.5, 0.9) on a 100 x 100 frame on both cameras

@@ -19,6 +19,7 @@ from typing import Any
 from backend.config.settings import Settings
 from backend.core.files import load_or_quarantine
 from backend.schemas.health import ComponentState, ComponentStatus
+from backend.services.floor_layout import FloorLayout, default_layout
 from cv.analytics.zones import MIN_POINTS, Zone, ZoneAnalyzer, ZoneKind, ZoneStats
 from cv.calibration.homography import Calibration
 from cv.calibration.homography import solve as solve_calibration
@@ -132,6 +133,9 @@ class CameraManager:
             Path(settings.zone_store) if settings.zone_store else self._store.with_name("zones.json")
         )
         self._zones: dict[str, Zone] = {}
+        self._layout_store = self._store.with_name("floor_layout.json")
+        self.layout = default_layout()
+        self.floor.set_size(self.layout.size())
         self._analyzers: dict[str, ZoneAnalyzer] = {}  # per camera; outlives pipeline restarts
 
     # ── lifecycle ────────────────────────────────────────────────────────────────────────────────────
@@ -140,6 +144,7 @@ class CameraManager:
             self.reid.start()
         self._load_zones()
         self._load_calibrations()
+        self._set_layout(load_or_quarantine(self._layout_store, FloorLayout.model_validate, self.layout))
         no_records: builtins.list[CameraRecord] = []
         records = load_or_quarantine(
             self._store,
@@ -199,6 +204,9 @@ class CameraManager:
             if self.floor.calibration(camera_id) is not None:
                 self.floor.remove_calibration(camera_id)
                 self._save_calibrations()
+            if any(c.camera_id == camera_id for c in self.layout.cameras):
+                pins = [c for c in self.layout.cameras if c.camera_id != camera_id]
+                self._save_layout(self.layout.model_copy(update={"cameras": pins}))
         if pipeline:
             pipeline.stop(wait=False)
         if self.reid is not None:
@@ -350,6 +358,34 @@ class CameraManager:
                 raise CameraNotFoundError(camera_id)
             self.floor.remove_calibration(camera_id)
             self._save_calibrations()
+
+    # ── floor plan: rooms, drawn walls, camera positions ────────────────────────────────────────────────
+    def save_layout(self, layout: FloorLayout, shift: tuple[float, float] = (0.0, 0.0)) -> FloorLayout:
+        """Saves the floor plan. ``shift`` is how far the whole floor moved (a room added on the left or
+        behind): calibrated floor points move with it, so cameras keep mapping to the same spots."""
+        with self._lock:
+            dx, dy = shift
+            if dx or dy:
+                for cal in self.floor.calibrations():
+                    moved = [(x + dx, y + dy) for x, y in cal.floor_points]
+                    self.floor.set_calibration(solve_calibration(cal.camera_id, cal.image_points, moved))
+                self._save_calibrations()
+            self._save_layout(layout)
+            return self.layout
+
+    def seed_layout(self, width: float, depth: float) -> None:
+        """One room of this size, unless a floor plan is already saved (older versions kept one room size)."""
+        with self._lock:
+            if not self._layout_store.is_file():
+                self._save_layout(default_layout(width, depth))
+
+    def _set_layout(self, layout: FloorLayout) -> None:
+        self.layout = layout
+        self.floor.set_size(layout.size())
+
+    def _save_layout(self, layout: FloorLayout) -> None:
+        self._set_layout(layout)
+        _write_json(self._layout_store, layout.model_dump())
 
     def _load_calibrations(self) -> None:
         def parse(rows: list[dict[str, Any]]) -> list[Calibration]:

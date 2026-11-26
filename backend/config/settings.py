@@ -61,9 +61,6 @@ class Settings(BaseSettings):
     ai_vision_model: str = "qwen2.5vl:3b"
 
     # Privacy and security (Phase 9)
-    floor_plan: str = "terminal"  # 3D Spatial View floor: the simulated terminal, or "room" (your room)
-    room_width: float = 6.0
-    room_depth: float = 5.0
     ai_brain: str = "ollama"  # copilot brain: ollama, or a CLI signed in with a subscription (Settings)
     privacy_blur: bool = True  # pixelate heads in the shown video and VLM stills
     history_retention_days: int = Field(

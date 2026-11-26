@@ -19,12 +19,13 @@ import numpy as np
 from cv.calibration.homography import Calibration, coverage
 from cv.detection.types import Detection
 
-FLOOR_SIZE = (200.0, 104.0)  # metres, the simulated terminal (dashboard map: 1000 x 520 units, 5 per metre)
+FLOOR_SIZE = (6.0, 5.0)  # metres, until a floor plan is loaded (3D Spatial View: your rooms)
 FRESH_SECONDS = 1.5  # an observation older than this no longer places a person
 TRAIL_SECONDS = 15.0
 TRAIL_STEP_SECONDS = 0.5
-CELL_METRES = 4.0
-ROOM_CELL_METRES = 0.5  # a room is metres across, not hundreds: finer density squares
+CELL_METRES = 0.5  # density squares for rooms
+LARGE_CELL_METRES = 2.0  # a floor larger than LARGE_FLOOR_METRES on a side: coarser squares
+LARGE_FLOOR_METRES = 60.0
 DENSITY_WINDOW_SECONDS = 300.0
 DENSITY_STEP_SECONDS = 1.0
 
@@ -59,7 +60,7 @@ class FloorSnapshot:
 class FloorMap:
     def __init__(self) -> None:
         self._lock = threading.Lock()
-        self.size: tuple[float, float] = FLOOR_SIZE  # metres; the simulated terminal, or your room (Settings)
+        self.size: tuple[float, float] = FLOOR_SIZE  # metres; the whole floor plan (all rooms)
         self.cell = CELL_METRES
         self._calibrations: dict[str, Calibration] = {}
         self._seen: dict[str, dict[str, tuple[float, float, float]]] = defaultdict(dict)  # id → cam → x,y,t
@@ -154,14 +155,15 @@ class FloorMap:
             DENSITY_WINDOW_SECONDS,
         )
 
-    def set_plan(self, room: tuple[float, float] | None) -> None:
-        """The floor people are placed on: your room (width, depth in metres) or, with None, the simulated
-        terminal. Density restarts, because its squares change size."""
+    def set_size(self, size: tuple[float, float]) -> None:
+        """The floor people are placed on (width, depth in metres: all rooms). Density restarts when its
+        squares change, because old squares no longer line up."""
         with self._lock:
-            size, cell = (room, ROOM_CELL_METRES) if room else (FLOOR_SIZE, CELL_METRES)
+            cell = CELL_METRES if max(size) <= LARGE_FLOOR_METRES else LARGE_CELL_METRES
             if (size, cell) != (self.size, self.cell):
+                if cell != self.cell:
+                    self._density.clear()
                 self.size, self.cell = size, cell
-                self._density.clear()
 
     def _sample_density(self, people: list[FloorPerson], now: float) -> None:  # caller holds the lock
         if now - self._last_density < DENSITY_STEP_SECONDS:

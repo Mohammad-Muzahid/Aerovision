@@ -203,7 +203,7 @@ def required_role(method: str, path: str) -> Role | None:
         return None  # dashboard files (served separately in production)
     if method in {"GET", "HEAD", "OPTIONS"}:
         return Role.ADMIN if path.startswith("/api/v1/security") else Role.VIEWER
-    admin_paths = ("/api/v1/settings", "/api/v1/calibration", "/api/v1/security")
+    admin_paths = ("/api/v1/settings", "/api/v1/calibration", "/api/v1/security", "/api/v1/spatial/layout")
     if path.startswith(admin_paths):
         return Role.ADMIN
     if path.rstrip("/") == "/api/v1/cameras" or (method == "DELETE" and path.startswith("/api/v1/cameras/")):

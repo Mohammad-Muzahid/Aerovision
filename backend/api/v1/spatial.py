@@ -16,6 +16,7 @@ from backend.schemas.spatial import (
     SpatialOut,
 )
 from backend.services.cameras import CameraManager, CameraNotFoundError
+from backend.services.floor_layout import FloorLayout, LayoutIn
 from cv.calibration.homography import Calibration, CalibrationError, coverage
 from cv.spatial.depth import SCANNER, DepthUnavailableError
 
@@ -77,6 +78,18 @@ def spatial(request: Request) -> SpatialOut:
         ],
         density=[DensityCellOut(col=c, row=r, person_seconds=v) for c, r, v in snap.density],
     )
+
+
+@router.get("/spatial/layout", response_model=FloorLayout)
+def layout(request: Request) -> FloorLayout:
+    """Your floor plan: rooms, walls drawn with the pencil and where each camera is mounted."""
+    return _cameras(request).layout
+
+
+@router.put("/spatial/layout", response_model=FloorLayout)
+def save_layout(body: LayoutIn, request: Request) -> FloorLayout:
+    plan = FloorLayout.model_validate(body.model_dump(exclude={"shift"}))
+    return _cameras(request).save_layout(plan, body.shift)
 
 
 @router.post("/spatial/scan/{camera_id}")

@@ -243,6 +243,7 @@ export interface History {
   alerts_per_day?: { day: string; type: string; count: number }[]
   handovers?: { from_camera: string; to_camera: string; count: number; mean_transit_seconds: number | null }[]
   stored?: Record<string, number>
+  current_zones?: string[]
 }
 
 export interface AiStatus {

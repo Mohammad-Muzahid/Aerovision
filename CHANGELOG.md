@@ -15,6 +15,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - The floor plan is saved to `data/floor_layout.json` (`GET`/`PUT /api/v1/spatial/layout`, saving is admin only). A room size saved by 1.0.1 becomes Room 1.
 - The 3D view builds every room side as a see-through wall (a side two rooms share is built once) along with the walls you drew, leaves an opening at each door with the wall continuing above it, and paints room names on the floor.
 
+### Changed
+- New logo and browser icon: a simple lens mark.
+- Analytics hides zones you have deleted (their history stays in the database); a "Show deleted zones" switch brings them back, labelled "(deleted)". `GET /analytics/history` now returns `current_zones`.
+
 ### Removed
 - The simulated terminal (demo map, its zones and planned camera positions) and the `floor_plan`, `room_width` and `room_depth` settings.
 

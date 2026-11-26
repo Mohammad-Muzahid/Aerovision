@@ -52,4 +52,6 @@ def history(
         "alerts_per_day": _jsonable(store.alerts_per_day(since, tz)),
         "handovers": _jsonable(store.handover_totals(since)),
         "stored": store.counts(),
+        # zones that still exist: history keeps deleted ones, the page hides them unless asked
+        "current_zones": [z.id for z, _ in request.app.state.cameras.zones()],
     }

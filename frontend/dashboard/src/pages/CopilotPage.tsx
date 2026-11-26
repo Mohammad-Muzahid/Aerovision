@@ -113,7 +113,7 @@ export function CopilotPage() {
         </Alert>
       )}
       <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 3fr) minmax(320px, 2fr)' } }}>
-        <Panel title="Ask" subtitle={status.data?.chat_model ? `${status.data.chat_model} on this Mac (Ollama) · read-only: it cannot change anything` : ''}>
+        <Panel title="Ask" subtitle={status.data?.chat_model ? `${status.data.brain && status.data.brain !== 'ollama' ? status.data.provider : `${status.data.chat_model} on this Mac (Ollama)`} · read-only: it cannot change anything` : ''}>
           <Box sx={{ display: 'grid', gap: 1.5, minHeight: 360, alignContent: 'start', maxHeight: 560, overflowY: 'auto', mb: 2 }}
             aria-live="polite">
             {messages.length === 0 && (
@@ -179,8 +179,11 @@ export function CopilotPage() {
             </Box>
           </Panel>
           <Typography variant="caption" color="text.secondary">
-            Runs locally: questions and camera images never leave this Mac. Searches {status.data?.runbook_sections ?? '—'} sections
-            from {status.data?.runbook_files ?? '—'} runbooks and docs. Small local models make mistakes; check answers against the cited data.
+            {status.data?.brain && status.data.brain !== 'ollama'
+              ? `Questions and the live figures they need go to ${status.data.provider}; camera images never leave this Mac (scene review runs locally).`
+              : 'Runs locally: questions and camera images never leave this Mac.'}{' '}
+            Searches {status.data?.runbook_sections ?? '—'} sections from {status.data?.runbook_files ?? '—'} runbooks and docs.
+            AI makes mistakes; check answers against the cited data.
           </Typography>
         </Box>
       </Box>

@@ -136,7 +136,10 @@ class Copilot:
             + ("\n\nEarlier in this conversation:\n" + "\n".join(lines) if lines else "")
             + f"\n\nQuestion: {question[:2000]}"
         )
-        system = SYSTEM + "\n- The tool results are already given below the question; you cannot call tools."
+        system = SYSTEM + (
+            "\n- The tool results are already given below the question; you cannot call tools."
+            "\n- Plain text only: no Markdown (no **, no #); start bullets with '- '."
+        )
         with self._lock:
             try:
                 text = ask_brain(brain, system, prompt)

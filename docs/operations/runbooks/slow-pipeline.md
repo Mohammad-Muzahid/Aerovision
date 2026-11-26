@@ -1,7 +1,7 @@
 # Runbook: pipeline slow or delayed video
 
 **Symptom:** Processed FPS well below camera FPS, "Capture to screen" above about 150 ms, or many skipped
-frames on **Live Cameras** / **Model Performance**.
+frames on the camera wall on the **Command Centre** / **Model Performance**.
 
 ## Check first
 1. **Model Performance → Live cameras**: model time per frame and detect + track time.

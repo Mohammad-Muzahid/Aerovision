@@ -14,6 +14,7 @@ import { api } from '../api/client'
 import type { CalibrationOut, RoomScan } from '../api/types'
 import { useFloorPlan } from '../hooks/useFloorPlan'
 import { CalibrationDialog } from '../components/CalibrationDialog'
+import { FloorEditor } from '../components/FloorEditor'
 import { CctvIcon } from '../components/CctvIcon'
 import { cameraTone, TONE_LABEL } from '../components/cctv'
 import { PageHeader } from '../components/PageHeader'
@@ -33,7 +34,7 @@ const webgl = () => {
   }
 }
 
-type Mode = 'terminal' | 'room' | 'scan'
+type Mode = 'plan' | 'scan'
 
 /** Option B: a 3D scan of what one camera sees, estimated from its latest frame. */
 function ScanPanel({ canRender }: { canRender: boolean }) {
@@ -89,40 +90,12 @@ function ScanPanel({ canRender }: { canRender: boolean }) {
   )
 }
 
-/** Option A: the floor is your room; its size in metres. */
-function RoomSize({ width, depth, onSaved }: { width: number; depth: number; onSaved: () => void }) {
-  const [w, setW] = useState(width)
-  const [d, setD] = useState(depth)
-  const [error, setError] = useState<string | null>(null)
-  const save = async () => {
-    setError(null)
-    try { await api.saveSettings({ room_width: w, room_depth: d }); onSaved() } catch (e) { setError(e instanceof Error ? e.message : String(e)) }
-  }
-  return (
-    <Box sx={{ display: 'flex', gap: 1, alignItems: 'center', flexWrap: 'wrap' }}>
-      <TextField size="small" type="number" label="Room width (m)" value={w} onChange={(e) => setW(Number(e.target.value))} sx={{ width: 140 }} slotProps={{ htmlInput: { min: 2, max: 60, step: 0.1 } }} />
-      <TextField size="small" type="number" label="Room depth (m)" value={d} onChange={(e) => setD(Number(e.target.value))} sx={{ width: 140 }} slotProps={{ htmlInput: { min: 2, max: 60, step: 0.1 } }} />
-      <Button variant="outlined" onClick={save} disabled={w === width && d === depth}>Save size</Button>
-      {error && <Typography variant="caption" color="error">{error}</Typography>}
-    </Box>
-  )
-}
-
 export function SpatialPage() {
   const spatial = usePolling((s) => api.spatial(s), 1000)
   const [refresh, setRefresh] = useState(0)
   const [planNonce, setPlanNonce] = useState(0)
   const plan = useFloorPlan(planNonce)
-  const [scanning, setScanning] = useState(false)
-  const [planError, setPlanError] = useState<string | null>(null)
-  const mode: Mode = scanning ? 'scan' : plan.kind
-  const choose = async (m: Mode) => {
-    setPlanError(null)
-    if (m === 'scan') { setScanning(true); return }
-    setScanning(false)
-    if (m === plan.kind) return
-    try { await api.saveSettings({ floor_plan: m }); setPlanNonce((n) => n + 1) } catch (e) { setPlanError(e instanceof Error ? e.message : String(e)) }
-  }
+  const [mode, setMode] = useState<Mode>('plan')
   const calibrations = usePolling((s) => api.calibrations(s), 10000, refresh)
   const { cameras } = useCameras(5000)
   const [view, setView] = useState<View>('perspective')
@@ -139,25 +112,24 @@ export function SpatialPage() {
       <PageHeader title="3D Spatial View"
         purpose="Where people are on the floor, from calibrated cameras, or a 3D scan of what a camera sees. Positions are in metres."
         action={
-          <ToggleButtonGroup size="small" exclusive value={mode} onChange={(_, v) => v && void choose(v)} aria-label="What to show">
-            <ToggleButton value="terminal">Terminal (demo)</ToggleButton>
-            <ToggleButton value="room">A · My room</ToggleButton>
+          <ToggleButtonGroup size="small" exclusive value={mode} onChange={(_, v: Mode | null) => v && setMode(v)} aria-label="What to show">
+            <ToggleButton value="plan">A · Floor plan</ToggleButton>
             <ToggleButton value="scan">B · 3D scan</ToggleButton>
           </ToggleButtonGroup>
         } />
-      {planError && <Alert severity="error" sx={{ mb: 2 }} onClose={() => setPlanError(null)}>{planError}</Alert>}
-      {mode === 'room' && (
-        <Box sx={{ display: 'flex', gap: 2, alignItems: 'center', flexWrap: 'wrap', mb: 2 }}>
-          <RoomSize key={`${plan.width}x${plan.height}`} width={plan.width} depth={plan.height} onSaved={() => setPlanNonce((n) => n + 1)} />
-          <Typography variant="caption" color="text.secondary" sx={{ flex: 1, minWidth: 240 }}>
-            Measure the floor with a tape: width left to right on the map, depth top to bottom. Then calibrate each camera with points
-            on this room's floor: calibrations made for the terminal do not fit a room.
-          </Typography>
-        </Box>
-      )}
       {mode === 'scan' ? <ScanPanel canRender={canRender} /> : (
       <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 3fr) minmax(300px, 1fr)' } }}>
-        <Panel title={plan.name} subtitle={spatial.data
+        <Box sx={{ display: 'grid', gap: 2, alignContent: 'start', minWidth: 0 }}>
+        <Panel title="Floor plan" flush
+          subtitle={`${plan.rooms.length} room(s) · ${plan.width} m × ${plan.height} m overall · ${plan.walls.length} wall(s) drawn · ${plan.cameras.length} camera(s) placed`}>
+          {plan.loaded ? (
+            <FloorEditor key={JSON.stringify({ r: plan.rooms, w: plan.walls, c: plan.cameras })} saved={{ rooms: plan.rooms, walls: plan.walls, cameras: plan.cameras }}
+              cameras={cameras} onSaved={() => { setPlanNonce((n) => n + 1); setRefresh((n) => n + 1) }} />
+          ) : (
+            <Typography variant="caption" color="text.secondary" sx={{ p: 2, display: 'block' }}>Loading the floor plan…</Typography>
+          )}
+        </Panel>
+        <Panel title="3D view" subtitle={spatial.data
           ? `${spatial.data.people.length} people on the floor · ${spatial.data.cameras.length} calibrated camera(s) · drag to orbit, scroll to zoom`
           : 'Loading…'}
           action={
@@ -171,20 +143,21 @@ export function SpatialPage() {
             </Box>
           } flush>
           <Box sx={{ height: { xs: 360, md: 560 } }}>
-            {canRender ? (
+            {canRender && plan.loaded ? (
               <Suspense fallback={<Typography variant="caption" color="text.secondary" sx={{ p: 2, display: 'block' }}>Loading 3D…</Typography>}>
                 <SpatialScene plan={plan} data={spatial.data} view={view} showDensity={density} cameraName={name} onCamera={open} toneOf={(id) => cameraTone(cameras.find((c) => c.id === id))} />
               </Suspense>
             ) : (
               <Typography variant="body2" color="text.secondary" sx={{ p: 3 }}>
-                This browser cannot draw 3D (WebGL 2 is unavailable). The Command Centre map shows the same positions in 2D.
+                {canRender ? 'Loading the floor plan…' : 'This browser cannot draw 3D (WebGL 2 is unavailable). The Command Centre map shows the same positions in 2D.'}
               </Typography>
             )}
           </Box>
         </Panel>
+        </Box>
 
         <Box sx={{ display: 'grid', gap: 2, alignContent: 'start', minWidth: 0 }}>
-          <Panel title="Calibration" subtitle={`Maps each camera's floor to ${plan.kind === 'room' ? 'your room' : 'the terminal plan'}`}>
+          <Panel title="Calibration" subtitle="Maps each camera's view of the floor to your floor plan">
             {cameras.length === 0 ? (
               <Typography variant="caption" color="text.secondary">Add a camera on the Command Centre first.</Typography>
             ) : (
@@ -236,7 +209,8 @@ export function SpatialPage() {
             )}
           </Panel>
           <Typography variant="caption" color="text.secondary">
-            {plan.kind === 'room' ? `Your room, ${plan.width} m × ${plan.height} m.` : 'The terminal is a fictional layout, 200 m × 104 m.'} Accuracy depends on the calibration points: the error
+            Calibrate after drawing the floor plan, with 5–6 points on the floor. Placing a camera on the plan sets where its icon
+            stands; calibration is what maps people to the floor. Accuracy depends on the calibration points: the error
             shown is how far the clicked map points are from where the fitted mapping puts them.
           </Typography>
         </Box>

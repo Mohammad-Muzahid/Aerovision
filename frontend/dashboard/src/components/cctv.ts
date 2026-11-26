@@ -1,24 +1,23 @@
 import type { Camera } from '../api/types'
+import type { CameraPin } from '../config/floorPlan'
 import { tokens } from '../theme/tokens'
 
 /** A CCTV camera on a wall mount, facing right, in a 24 x 24 box (Material Icons has no CCTV glyph). */
 export const CCTV_PATH =
   'M2.5 5h2.2v10H2.5z M4.7 9.1h3.1v1.9H4.7z M7.4 6.2l11.4 3.1-1.4 5.1L6 11.3z M18.9 9.9l2.7.7-.9 3.3-2.7-.7z'
 
-export type CameraTone = 'live' | 'inactive' | 'failed' | 'planned'
+export type CameraTone = 'live' | 'inactive' | 'failed'
 
 export const TONE_COLOUR: Record<CameraTone, string> = {
   live: tokens.status.healthy,
   inactive: tokens.status.warning,
   failed: tokens.status.critical,
-  planned: tokens.status.idle,
 }
 
 export const TONE_LABEL: Record<CameraTone, string> = {
   live: 'Camera live',
   inactive: 'Camera off or starting',
   failed: 'Camera failed',
-  planned: 'Planned position (no camera)',
 }
 
 /** Green when live, amber when switched off or starting, red when it cannot connect or reports an error. */
@@ -47,44 +46,37 @@ export function cameraPose(coverage: [number, number][]): { x: number; y: number
 }
 
 export interface MapCamera {
-  key: string // planned id, or the real camera id when no planned position is free
+  key: string
   x: number // floor metres
   y: number
   heading: number
-  real: string | null // the real camera's id, null for a planned position with no camera
+  real: string // the camera's id
   label: string
+  pinned: boolean // placed by hand on the floor plan; otherwise estimated from its calibration
 }
 
 /**
- * One icon per camera position. Each calibrated camera takes over the nearest free planned position (so that
- * icon turns green, amber or red instead of a second icon appearing next to it); its coverage still shows what
- * it really sees. A calibrated camera with no free planned position left gets its own icon at its estimated pose.
+ * One icon per camera: where you placed it on the floor plan, or, for a calibrated camera you have not placed,
+ * where its calibration says it stands (kept inside the floor).
  */
 export function placeCameras(
-  planned: { id: string; x: number; y: number; heading: number }[], // map units
+  pins: CameraPin[],
   real: { camera_id: string; coverage: [number, number][] }[],
-  unitsPerMetre: number,
   nameOf: (id: string) => string,
-  bounds?: [number, number], // floor size in metres: icons stay inside it (your room's walls)
+  bounds: [number, number], // floor size in metres
 ): MapCamera[] {
-  const slots: MapCamera[] = planned.map((p) => ({ key: p.id, x: p.x / unitsPerMetre, y: p.y / unitsPerMetre, heading: p.heading, real: null, label: p.id }))
-  const extra: MapCamera[] = []
+  const out: MapCamera[] = pins.map((p) => ({ key: p.camera_id, x: p.x, y: p.y, heading: p.heading, real: p.camera_id, label: nameOf(p.camera_id), pinned: true }))
   for (const c of real) {
-    if (c.coverage.length < 3) continue
+    if (c.coverage.length < 3 || pins.some((p) => p.camera_id === c.camera_id)) continue
     const pose = cameraPose(c.coverage)
     const at = pose ? { ...pose } : {
       x: c.coverage.reduce((a, p) => a + p[0], 0) / c.coverage.length,
       y: c.coverage.reduce((a, p) => a + p[1], 0) / c.coverage.length, heading: 0,
     }
-    if (bounds) {
-      const m = Math.min(0.25, bounds[0] / 10, bounds[1] / 10)
-      at.x = Math.min(bounds[0] - m, Math.max(m, at.x))
-      at.y = Math.min(bounds[1] - m, Math.max(m, at.y))
-    }
-    const free = slots.filter((s) => s.real === null)
-    const best = free.sort((a, b) => Math.hypot(a.x - at.x, a.y - at.y) - Math.hypot(b.x - at.x, b.y - at.y))[0]
-    if (best) Object.assign(best, { real: c.camera_id, label: nameOf(c.camera_id) })
-    else extra.push({ key: c.camera_id, ...at, real: c.camera_id, label: nameOf(c.camera_id) })
+    const m = Math.min(0.25, bounds[0] / 10, bounds[1] / 10)
+    at.x = Math.min(bounds[0] - m, Math.max(m, at.x))
+    at.y = Math.min(bounds[1] - m, Math.max(m, at.y))
+    out.push({ key: c.camera_id, ...at, real: c.camera_id, label: nameOf(c.camera_id), pinned: false })
   }
-  return [...slots, ...extra]
+  return out
 }

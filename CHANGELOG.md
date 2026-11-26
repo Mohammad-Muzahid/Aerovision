@@ -5,6 +5,22 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added (3D Spatial View: floor plan editor)
+- **A · Floor plan** replaces the simulated terminal and the single room size. Draw your own floor:
+  - **Add room**: name, width and depth, placed against the right, left, front or back of another room and lined up with it. Rooms may share a wall but not overlap. A room on the left or behind moves the whole floor right or down, and saved calibrations move with it, so cameras keep mapping to the same spots.
+  - **Pencil**: click where a wall starts and where it ends; keep clicking to chain walls, Esc or double-click to stop. Points snap to 10 cm, to room corners and wall ends, and to straight lines within 8°.
+  - **Place a camera**: click where it is mounted. Within 0.75 m of a wall it snaps onto the wall, facing into the room; turn it in 15° steps or remove it. Placed cameras show at that spot on every map and in 3D, even before calibration.
+  - Select a room, wall or camera to rename, resize or remove it; Undo, Discard and Save floor plan.
+- The floor plan is saved to `data/floor_layout.json` (`GET`/`PUT /api/v1/spatial/layout`, saving is admin only). A room size saved by 1.0.1 becomes Room 1.
+- The 3D view draws every room, the walls you drew as see-through panels, and room names on the floor.
+
+### Removed
+- The simulated terminal (demo map, its zones and planned camera positions) and the `floor_plan`, `room_width` and `room_depth` settings.
+
+### Fixed
+- 3D view: labels created before the canvas had finished setting up stayed empty (a room name or a camera label could be missing).
+- 3D view: in a small room, zooming in stopped 15 m from the centre; the limits now follow the floor's size.
+
 ## [1.0.1] — 2026-11-25
 
 ### Added (3D Spatial View: your room)

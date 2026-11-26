@@ -1,38 +1,70 @@
 import { describe, expect, it } from 'vitest'
 import { placeCameras } from '../components/cctv'
+import { addRoom, DEFAULT_LAYOUT, mountCamera, planFrom, snapPoint, type FloorLayout } from '../config/floorPlan'
 
-const PLANNED = [
-  { id: 'CAM-05', x: 500, y: 238, heading: 90 },
-  { id: 'CAM-06', x: 255, y: 105, heading: 180 },
-]
+const coverage: [number, number][] = [[2, 3], [1.8, 1.5], [4.2, 1.5], [4, 3]] // bottom row of the image first
 
 describe('camera icons on the maps', () => {
-  it('a calibrated camera takes over the nearest planned position: one icon, not two', () => {
-    // coverage near CAM-06 (51 m, 21 m), bottom row of the image first
-    const coverage: [number, number][] = [[30, 26], [28, 18], [70, 18], [72, 26]]
-    const placed = placeCameras(PLANNED, [{ camera_id: 'cam-1', coverage }], 5, () => 'Phone 3')
-    expect(placed).toHaveLength(2)
-    expect(placed.find((p) => p.key === 'CAM-06')).toMatchObject({ real: 'cam-1', label: 'Phone 3' })
-    expect(placed.find((p) => p.key === 'CAM-05')).toMatchObject({ real: null, label: 'CAM-05' })
+  it('a placed camera stands where you put it; one icon, even when it is calibrated too', () => {
+    const pins = [{ camera_id: 'cam-1', x: 0, y: 2.5, heading: 0 }]
+    const placed = placeCameras(pins, [{ camera_id: 'cam-1', coverage }], () => 'Phone 3', [6, 5])
+    expect(placed).toEqual([{ key: 'cam-1', x: 0, y: 2.5, heading: 0, real: 'cam-1', label: 'Phone 3', pinned: true }])
   })
 
-  it('gives a camera its own icon when no planned position is free', () => {
-    const coverage: [number, number][] = [[30, 26], [28, 18], [70, 18], [72, 26]]
-    const real = ['a', 'b', 'c'].map((id) => ({ camera_id: id, coverage }))
-    const placed = placeCameras(PLANNED, real, 5, (id) => id)
-    expect(placed).toHaveLength(3)
-    expect(placed.filter((p) => p.real)).toHaveLength(3)
+  it('a calibrated camera you have not placed gets an estimated position inside the floor', () => {
+    const placed = placeCameras([], [{ camera_id: 'a', coverage }], (id) => id, [6, 5])
+    expect(placed).toHaveLength(1)
+    expect(placed[0].pinned).toBe(false)
+    expect(placed[0].y).toBeLessThanOrEqual(5 - 0.25)
   })
 })
 
-describe('room mode floor plan', () => {
-  it('fits your room to the map and keeps metres exact', async () => {
-    const { roomPlan, TERMINAL_PLAN } = await import('../config/floorPlan')
-    const room = roomPlan(6, 5)
-    expect(room.viewW / room.U).toBeCloseTo(6)
-    expect(room.viewH / room.U).toBeCloseTo(5)
-    expect(room.viewH).toBeLessThanOrEqual(600)
-    expect(room.planned).toEqual([]) // no made-up cameras in your room
-    expect(TERMINAL_PLAN.width / TERMINAL_PLAN.height).toBeCloseTo(1000 / 520)
+describe('floor plan', () => {
+  it('fits the floor to the map and keeps metres exact', () => {
+    const plan = planFrom(DEFAULT_LAYOUT)
+    expect(plan.viewW / plan.U).toBeCloseTo(6)
+    expect(plan.viewH / plan.U).toBeCloseTo(5)
+    expect(plan.viewH).toBeLessThanOrEqual(600)
+  })
+
+  it('adds a room beside another, lined up with it', () => {
+    const out = addRoom(DEFAULT_LAYOUT, 'room-1', 'right', 3, 4, 'Store')
+    if ('error' in out) throw new Error(out.error)
+    expect(out.shift).toEqual([0, 0])
+    expect(out.layout.rooms[1]).toMatchObject({ name: 'Store', x: 6, y: 0, width: 3, depth: 4 })
+    expect(planFrom(out.layout).width).toBe(9)
+  })
+
+  it('a room on the left moves everything right, and reports how far', () => {
+    const start: FloorLayout = { ...DEFAULT_LAYOUT, walls: [{ x1: 1, y1: 1, x2: 2, y2: 1 }], cameras: [{ camera_id: 'c', x: 0, y: 1, heading: 0 }] }
+    const out = addRoom(start, 'room-1', 'left', 4, 5, 'Hall')
+    if ('error' in out) throw new Error(out.error)
+    expect(out.shift).toEqual([4, 0])
+    expect(out.layout.rooms[0].x).toBe(4)
+    expect(out.layout.rooms[1].x).toBe(0)
+    expect(out.layout.walls[0]).toMatchObject({ x1: 5, x2: 6 })
+    expect(out.layout.cameras[0].x).toBe(4)
+  })
+
+  it('refuses a room that would overlap another', () => {
+    const two = addRoom(DEFAULT_LAYOUT, 'room-1', 'right', 3, 4, 'Store')
+    if ('error' in two) throw new Error(two.error)
+    const out = addRoom(two.layout, 'room-1', 'right', 2, 2, 'Again')
+    expect(out).toMatchObject({ error: expect.stringContaining('overlap Store') })
+  })
+
+  it('mounts a camera clicked near a wall on the wall, facing into the room', () => {
+    const left = mountCamera(DEFAULT_LAYOUT, [0.3, 2])
+    expect(left).toMatchObject({ x: 0, y: 2, heading: 0, onWall: true }) // left wall: faces right
+    const top = mountCamera(DEFAULT_LAYOUT, [3, 0.2])
+    expect(top).toMatchObject({ x: 3, y: 0, heading: 90, onWall: true }) // top wall: faces down the map
+    const middle = mountCamera(DEFAULT_LAYOUT, [2, 2.5])
+    expect(middle).toMatchObject({ onWall: false, heading: 0 }) // free-standing: faces the middle of the room
+  })
+
+  it('pencil points snap to corners, 10 cm and straight lines', () => {
+    expect(snapPoint(DEFAULT_LAYOUT, [5.9, 0.15])).toEqual([6, 0])
+    expect(snapPoint(DEFAULT_LAYOUT, [2.04, 3.33])).toEqual([2, 3.3])
+    expect(snapPoint(DEFAULT_LAYOUT, [4.02, 3.2], [2, 3])).toEqual([4, 3]) // nearly horizontal: kept level
   })
 })

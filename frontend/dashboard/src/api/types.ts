@@ -297,9 +297,6 @@ export interface RuntimeValues {
   ai_vision_model: string
   privacy_blur: boolean
   ai_brain: BrainId
-  floor_plan: 'terminal' | 'room'
-  room_width: number
-  room_depth: number
   history_retention_days: number
 }
 

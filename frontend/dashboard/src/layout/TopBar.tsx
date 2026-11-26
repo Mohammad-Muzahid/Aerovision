@@ -29,7 +29,7 @@ export function TopBar() {
   return (
     <Box component="header" sx={{ height: 60, display: 'flex', alignItems: 'center', gap: 2, px: 3, borderBottom: 1,
       borderColor: 'divider', bgcolor: 'rgba(10,16,28,0.85)', backdropFilter: 'blur(8px)', position: 'sticky', top: 0, zIndex: 10 }}>
-      <Chip size="small" label="DEMO · SIMULATED TERMINAL" variant="outlined"
+      <Chip size="small" label="PROTOTYPE" variant="outlined"
         sx={{ borderColor: tokens.borderStrong, color: tokens.textMuted, fontSize: 10.5, letterSpacing: '0.06em' }} />
       <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 3 }}>
         <Box sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>

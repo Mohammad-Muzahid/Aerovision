@@ -27,8 +27,8 @@ export interface NavSection {
 
 export const NAVIGATION: NavSection[] = [
   { path: '/', label: 'Command Centre', icon: DashboardOutlined, group: 'Operations', phase: 'Live now',
-    purpose: 'What is happening across the terminal right now?',
-    shows: ['Live camera wall', 'Live KPIs', 'Terminal map with density and alerts', 'Live alerts', 'Platform status'] },
+    purpose: 'What is happening across your floor right now?',
+    shows: ['Live camera wall', 'Live KPIs', 'Floor map with density and alerts', 'Live alerts', 'Platform status'] },
   { path: '/flow', label: 'Flight & Passenger Flow', icon: FlightTakeoffOutlined, group: 'Operations', phase: 'Live now',
     purpose: 'How are passengers moving between check-in, security and the gates?',
     shows: ['Flow between zones', 'Queue lengths and waiting times', 'Throughput by hour'] },
@@ -36,8 +36,8 @@ export const NAVIGATION: NavSection[] = [
     purpose: 'Which operational and technical incidents need attention, and who owns them?',
     shows: ['Incident queue by severity', 'Lifecycle from detected to closed', 'Evidence and root-cause analysis'] },
   { path: '/spatial', label: '3D Spatial View', icon: ThreeDRotationOutlined, group: 'Vision', phase: 'Live now',
-    purpose: 'Where are people and cameras in the terminal, in real-world coordinates?',
-    shows: ['Interactive 3D terminal', 'Camera frustums', 'Positions, paths and density'] },
+    purpose: 'Where are people and cameras on your floor, in real-world coordinates?',
+    shows: ['Floor plan editor (rooms, walls, cameras)', 'Interactive 3D floor', '3D scan from one camera', 'Camera frustums', 'Positions, paths and density'] },
   { path: '/vision', label: 'Computer Vision', icon: ViewInArOutlined, group: 'Vision', phase: 'Live now',
     purpose: 'What is the detection and tracking pipeline finding, frame by frame?',
     shows: ['Bounding boxes and track IDs', 'Class filters', 'Confidence and trajectories'] },

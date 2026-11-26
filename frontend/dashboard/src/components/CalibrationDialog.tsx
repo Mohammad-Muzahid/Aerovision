@@ -9,7 +9,8 @@ import Typography from '@mui/material/Typography'
 import { useState } from 'react'
 import { api, cameraSnapshotUrl } from '../api/client'
 import type { CalibrationOut, Pt } from '../api/types'
-import { TERMINAL_PLAN, type FloorPlan } from '../config/floorPlan'
+import type { FloorPlan } from '../config/floorPlan'
+import { PlanShapes } from './FloorMapView'
 import { tokens } from '../theme/tokens'
 
 interface Pair { img: Pt; floor?: Pt }
@@ -20,12 +21,11 @@ const MARK = ['#38BDF8', '#F59E0B', '#22C55E', '#EC5CB6', '#A78BFA', '#F87171', 
  * Calibrates one camera: click a spot on the floor in the camera image, then the same spot on the map, at
  * least four times (spread out, not in a line). The API fits the image-to-floor mapping and reports its error.
  */
-export function CalibrationDialog({ cameraId, cameraName, existing, open, onClose, onSaved, plan = TERMINAL_PLAN }: {
+export function CalibrationDialog({ cameraId, cameraName, existing, open, onClose, onSaved, plan }: {
   cameraId: string; cameraName: string; existing: CalibrationOut | null
-  open: boolean; onClose: () => void; onSaved: (c: CalibrationOut) => void; plan?: FloorPlan
+  open: boolean; onClose: () => void; onSaved: (c: CalibrationOut) => void; plan: FloorPlan
 }) {
   const U = plan.U
-  const step = plan.grid * U
   const [pairs, setPairs] = useState<Pair[]>(() =>
     existing ? existing.image_points.map((img, i) => ({ img, floor: existing.floor_points[i] })) : [])
   const [stamp, setStamp] = useState(() => Date.now())
@@ -71,7 +71,7 @@ export function CalibrationDialog({ cameraId, cameraName, existing, open, onClos
           {waitingForMap
             ? `Now click the same spot on the map (point ${pairs.length}).`
             : `Click a spot on the floor in the camera image (point ${pairs.length + 1}), then the same spot on the map. `
-              + (plan.kind === 'room' ? 'Use 5 or 6 points on the floor (room corners, where furniture legs meet the floor), spread out; the map is your room, top-left corner = 0 m, 0 m.' : 'Use at least 4 points spread over the floor, such as tile corners or the feet of fixed objects.')}
+              + 'Use 5 or 6 points on the floor (room corners, where furniture legs meet the floor), spread out over what the camera sees.'}
         </Typography>
         <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', md: '1fr 1fr' }, alignItems: 'start' }}>
           <Box sx={{ position: 'relative', border: `1px solid ${tokens.border}`, borderRadius: 1, overflow: 'hidden', bgcolor: '#000' }}>
@@ -85,22 +85,10 @@ export function CalibrationDialog({ cameraId, cameraName, existing, open, onClos
               </Box>
             ))}
           </Box>
-          <Box component="svg" viewBox={`0 0 ${plan.viewW} ${plan.viewH}`} onClick={onMap} aria-label={plan.kind === 'room' ? 'Room map for calibration' : 'Terminal map for calibration'}
+          <Box component="svg" viewBox={`0 0 ${plan.viewW} ${plan.viewH}`} onClick={onMap} aria-label="Floor plan for calibration"
             sx={{ width: '100%', height: 'auto', border: `1px solid ${waitingForMap ? tokens.accent : tokens.border}`, borderRadius: 1,
               cursor: waitingForMap ? 'crosshair' : 'not-allowed', bgcolor: tokens.surface }}>
-            {Array.from({ length: Math.floor(plan.viewW / step) + 1 }, (_, i) => (
-              <line key={`v${i}`} x1={i * step} x2={i * step} y1={0} y2={plan.viewH} stroke="rgba(148,163,184,0.12)" />
-            ))}
-            {Array.from({ length: Math.floor(plan.viewH / step) + 1 }, (_, i) => (
-              <line key={`h${i}`} y1={i * step} y2={i * step} x1={0} x2={plan.viewW} stroke="rgba(148,163,184,0.12)" />
-            ))}
-            {plan.zones.map((z) => (
-              <g key={z.id}>
-                <rect x={z.x} y={z.y} width={z.w} height={z.h} rx="6" fill="rgba(56,189,248,0.04)" stroke={tokens.borderStrong} />
-                <text x={z.x + 8} y={z.y + 16} fill={tokens.textMuted} fontSize="12">{z.name}</text>
-              </g>
-            ))}
-            <text x={plan.viewW - 8} y={plan.viewH - 8} textAnchor="end" fill={tokens.textFaint} fontSize="11">grid {plan.grid} m</text>
+            <PlanShapes plan={plan} />
             {pairs.map((p, i) => p.floor && (
               <g key={i} transform={`translate(${p.floor[0] * U} ${p.floor[1] * U})`}>
                 <circle r={10} fill={MARK[i % MARK.length]} />

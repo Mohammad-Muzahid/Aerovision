@@ -1,3 +1,4 @@
+import type { FloorLayout } from '../config/floorPlan'
 import type { AuditEntry, Incident, Incidents, IncidentSeverity, IncidentStatus, SecurityOverview, UserRow, RuntimeValues, SettingsResponse, AiStatus, RoomScan, Brains, BrainSignIn, CopilotAnswer, VlmObservation, Alerts, Camera, CameraCreate, ComponentStatus, BenchRun, CalibrationOut, CurrentModel, GpuResponse, HardwareResponse, History, Pt, Reid, Spatial, HealthResponse, Occupancy, Zone, ZoneIn } from './types'
 
 const BASE = import.meta.env.VITE_API_BASE_URL ?? ''
@@ -86,6 +87,8 @@ export const api = {
   setUserRole: (username: string, role: UserRow['role']) => send<UserRow>('PUT', `/api/v1/auth/users/${username}`, { role }),
   removeUser: (username: string) => send<void>('DELETE', `/api/v1/auth/users/${username}`),
   spatial: (s?: AbortSignal) => getJson<Spatial>('/api/v1/spatial', s),
+  layout: (s?: AbortSignal) => getJson<FloorLayout>('/api/v1/spatial/layout', s),
+  saveLayout: (layout: FloorLayout, shift: [number, number]) => send<FloorLayout>('PUT', '/api/v1/spatial/layout', { ...layout, shift }),
   calibrations: (s?: AbortSignal) => getJson<CalibrationOut[]>('/api/v1/calibration', s),
   saveCalibration: (cameraId: string, image_points: Pt[], floor_points: Pt[]) =>
     send<CalibrationOut>('PUT', `/api/v1/calibration/${cameraId}`, { image_points, floor_points }),

@@ -1,9 +1,9 @@
 import { Html, Line, OrbitControls } from '@react-three/drei'
 import { Canvas, useThree } from '@react-three/fiber'
-import { useEffect, useMemo } from 'react'
+import { useEffect, useMemo, useState } from 'react'
 import * as THREE from 'three'
 import type { Spatial } from '../api/types'
-import { TERMINAL_PLAN, type FloorPlan } from '../config/floorPlan'
+import { wallSegments, type FloorPlan } from '../config/floorPlan'
 import { tokens } from '../theme/tokens'
 import { CctvIcon } from './CctvIcon'
 import { type CameraTone, placeCameras, TONE_COLOUR, TONE_LABEL } from './cctv'
@@ -12,14 +12,17 @@ export type View = 'perspective' | 'top'
 type At = (x: number, y: number, h?: number) => [number, number, number]
 // floor metres (x right, y down the map) → scene (x right, z towards the viewer), centred on the floor
 const placer = (W: number, H: number): At => (x, y, h = 0) => [x - W / 2, h, y - H / 2]
-const ROOM_HEIGHT = 2.6 // metres: walls drawn around your room
+const LABEL_Z: [number, number] = [20, 0]
+const ROOM_HEIGHT = 2.6 // metres: wall height
+const WALL_THICKNESS = 0.12
 
 function ViewSetter({ view, size }: { view: View; size: number }) {
   const { camera } = useThree()
   useEffect(() => {
-    const k = size / 200 // the camera stands as far back for a room as for the terminal, in proportion
-    if (view === 'top') camera.position.set(0, 170 * k, 0.01)
-    else camera.position.set(-40 * k, 90 * k, 120 * k)
+    const k = size / 200 // the camera stands back in proportion to the floor
+    // far enough back that the whole floor fits the view (45° field of view)
+    if (view === 'top') camera.position.set(0, 260 * k, 0.01)
+    else camera.position.set(-55 * k, 140 * k, 190 * k)
     camera.lookAt(0, 0, 0)
   }, [view, camera, size])
   return null
@@ -40,58 +43,92 @@ function Coverage({ points, W, H, at }: { points: [number, number][]; W: number;
   )
 }
 
-/** The simulated terminal in 3D with live data: camera coverage, people, trails and density. */
-export function SpatialScene({ data, view, showDensity, cameraName, onCamera, toneOf, plan = TERMINAL_PLAN }: {
+/** A name painted flat on the floor (a canvas texture: no fonts to download, no extra DOM). */
+function FloorLabel({ text, position, width }: { text: string; position: [number, number, number]; width: number }) {
+  const texture = useMemo(() => {
+    const c = document.createElement('canvas')
+    c.width = 512
+    c.height = 96
+    const g = c.getContext('2d')
+    if (g) {
+      g.font = `600 56px ${tokens.fontSans}`
+      g.fillStyle = tokens.textMuted
+      g.textAlign = 'center'
+      g.textBaseline = 'middle'
+      g.fillText(text, 256, 48, 500)
+    }
+    const t = new THREE.CanvasTexture(c)
+    t.anisotropy = 4
+    return t
+  }, [text])
+  useEffect(() => () => texture.dispose(), [texture])
+  return (
+    <mesh position={position} rotation={[-Math.PI / 2, 0, 0]}>
+      <planeGeometry args={[width, width * (96 / 512)]} />
+      <meshBasicMaterial map={texture} transparent depthWrite={false} />
+    </mesh>
+  )
+}
+
+/** Your floor plan in 3D with live data: rooms, walls, cameras, coverage, people, trails and density. */
+export function SpatialScene({ data, view, showDensity, cameraName, onCamera, toneOf, plan }: {
   data: Spatial | null; view: View; showDensity: boolean; cameraName: (id: string) => string; onCamera?: (id: string) => void
-  toneOf?: (id: string) => CameraTone; plan?: FloorPlan
+  toneOf?: (id: string) => CameraTone; plan: FloorPlan
 }) {
-  const W = plan.width, H = plan.height, U = plan.U
-  const room = plan.kind === 'room'
+  const W = plan.width, H = plan.height
   const at = placer(W, H)
   const size = Math.max(W, H * 1.9)
-  const iconHeight = room ? ROOM_HEIGHT : 4
+  const iconHeight = ROOM_HEIGHT - 0.2
+  const outline = wallSegments({ ...plan, walls: [] })
   const maxDensity = Math.max(1, ...(data?.density.map((d) => d.person_seconds) ?? [1]))
+  // HTML labels wait until the canvas is set up: drei rebuilds a label made earlier, and the rebuilt one stays empty
+  const [ready, setReady] = useState(false)
   return (
-    <Canvas key={plan.kind} camera={{ fov: 45, near: room ? 0.05 : 0.5, far: 1000, position: [-40, 90, 120] }} dpr={[1, 2]}
-      style={{ background: tokens.bg, isolation: 'isolate' }} aria-label={room ? '3D view of your room' : '3D view of the terminal'}>
+    <Canvas onCreated={() => setReady(true)} camera={{ fov: 45, near: 0.05, far: 1000, position: [-40, 90, 120] }} dpr={[1, 2]}
+      style={{ background: tokens.bg, isolation: 'isolate' }} aria-label="3D view of your floor plan">
       <ViewSetter view={view} size={size} />
       <ambientLight intensity={0.7} />
       <directionalLight position={[60, 120, 40]} intensity={0.8} />
-      <mesh rotation={[-Math.PI / 2, 0, 0]} position={[0, -0.02, 0]}>
-        <planeGeometry args={[W, H]} />
-        <meshStandardMaterial color={tokens.surface} />
-      </mesh>
-      <gridHelper args={[W, W / plan.grid, '#2a3a55', '#1b2740']} position={[0, 0.01, 0]} scale={[1, 1, H / W]} />
-      {room && (
-        // four walls as outlines, so the room reads as a room without hiding what is inside
-        [[0, 0], [W, 0], [W, H], [0, H]].map(([x, y], i, all) => {
-          const [nx, ny] = all[(i + 1) % all.length]
-          return <Line key={i} points={[at(x, y), at(x, y, ROOM_HEIGHT), at(nx, ny, ROOM_HEIGHT), at(nx, ny)]} color="#3b4a63" lineWidth={1} />
-        })
-      )}
-      {!room && plan.zones.map((z) => {
-        const x = z.x / U, y = z.y / U, w = z.w / U, h = z.h / U
+      {plan.rooms.map((r) => (
+        <group key={r.id}>
+          <mesh rotation={[-Math.PI / 2, 0, 0]} position={at(r.x + r.width / 2, r.y + r.depth / 2, -0.02)}>
+            <planeGeometry args={[r.width, r.depth]} />
+            <meshStandardMaterial color={tokens.surface} />
+          </mesh>
+          <FloorLabel text={r.name} position={at(r.x + r.width / 2, r.y + r.depth / 2, 0.03)} width={Math.min(r.width * 0.8, 3)} />
+        </group>
+      ))}
+      {/* grid over the floor only, one line per grid step */}
+      <lineSegments position={[0, 0.01, 0]}>
+        <bufferGeometry>
+          <bufferAttribute attach="attributes-position" args={[new Float32Array([
+            ...Array.from({ length: Math.floor(W / plan.grid) + 1 }, (_, i) => [...at(i * plan.grid, 0), ...at(i * plan.grid, H)]).flat(),
+            ...Array.from({ length: Math.floor(H / plan.grid) + 1 }, (_, i) => [...at(0, i * plan.grid), ...at(W, i * plan.grid)]).flat(),
+          ]), 3]} />
+        </bufferGeometry>
+        <lineBasicMaterial color="#22324d" />
+      </lineSegments>
+      {/* room sides as outlines, so you can see in; the walls you drew as see-through panels */}
+      {outline.map(([[x, y], [nx, ny]], i) => (
+        <Line key={`o${i}`} points={[at(x, y), at(x, y, ROOM_HEIGHT), at(nx, ny, ROOM_HEIGHT), at(nx, ny)]} color="#3b4a63" lineWidth={1} />
+      ))}
+      {plan.walls.map((w, i) => {
+        const len = Math.hypot(w.x2 - w.x1, w.y2 - w.y1)
+        if (len < 0.05) return null
         return (
-          <group key={z.id}>
-            <mesh position={at(x + w / 2, y + h / 2, 0.1)}>
-              <boxGeometry args={[w, 0.2, h]} />
-              <meshStandardMaterial color="#132036" transparent opacity={0.9} />
-            </mesh>
-            <Line points={[at(x, y, 1.2), at(x + w, y, 1.2), at(x + w, y + h, 1.2), at(x, y + h, 1.2), at(x, y, 1.2)]}
-              color="#3b4a63" lineWidth={1} />
-            <Html zIndexRange={[20, 0]} position={at(x + 2, y + 3, 1.5)} style={{ pointerEvents: 'none' }}>
-              <span style={{ color: tokens.textMuted, fontSize: 11, whiteSpace: 'nowrap', fontFamily: tokens.fontSans }}>{z.name}</span>
-            </Html>
-          </group>
+          <mesh key={`w${i}`} position={at((w.x1 + w.x2) / 2, (w.y1 + w.y2) / 2, ROOM_HEIGHT / 2)} rotation={[0, -Math.atan2(w.y2 - w.y1, w.x2 - w.x1), 0]}>
+            <boxGeometry args={[len, ROOM_HEIGHT, WALL_THICKNESS]} />
+            <meshStandardMaterial color="#5b6f8f" transparent opacity={0.55} depthWrite={false} />
+          </mesh>
         )
       })}
       {data?.cameras.map((c) => c.coverage.length > 2 && <Coverage key={c.camera_id} points={c.coverage} W={W} H={H} at={at} />)}
-      {/* one icon per camera position: a calibrated camera takes over the nearest planned one and shows its status colour */}
-      {placeCameras(plan.planned, data?.cameras ?? [], U, cameraName, room ? [W, H] : undefined).map((c) => {
-        const tone: CameraTone = c.real ? (toneOf?.(c.real) ?? 'live') : 'planned'
-        const open = c.real && onCamera ? () => onCamera(c.real!) : undefined
+      {/* one icon per camera: where you placed it, or where its calibration puts it */}
+      {ready && placeCameras(plan.cameras, data?.cameras ?? [], cameraName, [W, H]).map((c) => {
+        const tone: CameraTone = toneOf?.(c.real) ?? 'live'
+        const open = onCamera ? () => onCamera(c.real) : undefined
         return (
-          <Html key={c.key} position={at(c.x, c.y, iconHeight)} center zIndexRange={[20, 0]}>
+          <Html key={c.key} position={at(c.x, c.y, iconHeight)} center zIndexRange={LABEL_Z}>
             <button type="button" onClick={open} disabled={!open}
               title={c.real ? `${c.label} · ${TONE_LABEL[tone].toLowerCase()}${open ? ' · click to open' : ''}` : `${c.key} · planned position in the simulated terminal, not a real camera`}
               style={{ all: 'unset', cursor: open ? 'pointer' : 'default', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
@@ -119,20 +156,20 @@ export function SpatialScene({ data, view, showDensity, cameraName, onCamera, to
         <group key={p.id}>
           {p.trail.length > 1 && <Line points={p.trail.map(([x, y]) => at(x, y, 0.12))} color={tokens.accent} lineWidth={2} transparent opacity={0.6} />}
           <mesh position={at(p.x, p.y, 0.1)} rotation={[-Math.PI / 2, 0, 0]}>
-            <circleGeometry args={[1.4, 24]} />
+            <circleGeometry args={[0.5, 24]} />
             <meshBasicMaterial color={tokens.accent} transparent opacity={0.35} depthWrite={false} />
           </mesh>
           <mesh position={at(p.x, p.y, 0.9)}>
-            <capsuleGeometry args={[0.35, 1.1, 4, 12]} />
+            <capsuleGeometry args={[0.22, 1.25, 4, 12]} />
             <meshStandardMaterial color={tokens.accent} emissive={tokens.accent} emissiveIntensity={0.25} />
           </mesh>
-          <Html position={at(p.x, p.y, 2.3)} center zIndexRange={[20, 0]} style={{ pointerEvents: 'none' }}>
+          {ready && <Html position={at(p.x, p.y, 2.1)} center zIndexRange={LABEL_Z} style={{ pointerEvents: 'none' }}>
             <span style={{ color: tokens.text, fontSize: 11, fontFamily: tokens.fontMono, whiteSpace: 'nowrap',
               background: 'rgba(10,16,28,0.75)', padding: '1px 4px', borderRadius: 3 }}>{p.id.includes(':') ? '' : p.id}</span>
-          </Html>
+          </Html>}
         </group>
       ))}
-      <OrbitControls makeDefault target={[0, 0, 0]} maxPolarAngle={Math.PI / 2.05} minDistance={15} maxDistance={320} />
+      <OrbitControls makeDefault target={[0, 0, 0]} maxPolarAngle={Math.PI / 2.05} minDistance={Math.max(1.5, size * 0.08)} maxDistance={size * 3 + 20} />
     </Canvas>
   )
 }

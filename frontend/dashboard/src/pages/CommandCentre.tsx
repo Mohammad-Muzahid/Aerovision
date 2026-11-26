@@ -27,9 +27,8 @@ import { HardwareSummary } from '../components/HardwareSummary'
 import { KpiCard } from '../components/KpiCard'
 import { PageHeader } from '../components/PageHeader'
 import { Panel } from '../components/Panel'
-import { TerminalMap } from '../components/TerminalMap'
+import { FloorMapView } from '../components/FloorMapView'
 import { useFloorPlan } from '../hooks/useFloorPlan'
-import { PLANNED_CAMERAS } from '../config/terminal'
 import { liveTotals, useCameras } from '../hooks/useCameras'
 import { useAlerts, useZones, zoneTotals } from '../hooks/useZones'
 import { AlertList } from '../components/AlertList'
@@ -37,7 +36,7 @@ import { api } from '../api/client'
 import { usePolling } from '../hooks/usePolling'
 
 type Section = 'cameras' | 'overview' | 'compute'
-const TITLES: Record<Section, string> = { cameras: 'Live cameras', overview: 'Terminal overview and key figures', compute: 'Compute' }
+const TITLES: Record<Section, string> = { cameras: 'Live cameras', overview: 'Floor overview and key figures', compute: 'Compute' }
 const DEFAULT = { order: ['cameras', 'overview', 'compute'] as Section[], collapsed: [] as Section[], size: 'M' as const }
 const cols = (n: number) => `repeat(${n}, minmax(0, 1fr))`
 const COLUMNS: Record<'S' | 'M' | 'L', Record<string, string>> = {
@@ -85,17 +84,17 @@ export function CommandCentre() {
     overview: (
       <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 2fr) minmax(320px, 1fr)' } }}>
           <Box sx={{ display: 'grid', gap: 2, alignContent: 'start', minWidth: 0 }}>
-            <Panel title={plan.kind === 'room' ? 'Room overview' : 'Terminal overview'}
+            <Panel title="Floor overview"
               subtitle={spatial.data?.cameras.length ? `Live positions from ${spatial.data.cameras.length} calibrated camera(s) · ${spatial.data.people.length} people on the floor`
-                : 'Simulated terminal · calibrate a camera in 3D Spatial View to place people on it'} flush>
-              <TerminalMap plan={plan} live={spatial.data} cameraName={(id) => cameras.find((c) => c.id === id)?.name ?? id} onCamera={open}
+                : 'Your floor plan · calibrate a camera in 3D Spatial View to place people on it'} flush>
+              <FloorMapView plan={plan} live={spatial.data} cameraName={(id) => cameras.find((c) => c.id === id)?.name ?? id} onCamera={open}
                 toneOf={(id) => cameraTone(cameras.find((c) => c.id === id))} />
             </Panel>
             {/* key figures fill the space under the map, beside the status and alerts column */}
           <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: 'repeat(2, minmax(0, 1fr))', md: 'repeat(4, minmax(0, 1fr))' } }}>
               <KpiCard label="Active cameras" icon={CameraOutdoorOutlined} phase="Cameras"
                 value={cameras.length ? `${t?.live ?? 0} / ${cameras.length}` : null}
-                hint={cameras.length ? 'Live out of added' : `Add one under Live cameras · ${PLANNED_CAMERAS.length} planned in the simulated terminal`} />
+                hint={cameras.length ? 'Live out of added' : 'Add one with the Add camera tile'} />
               <KpiCard label="People in view" icon={DirectionsWalkOutlined} value={t ? String(t.people) : null} phase="Cameras"
                 hint={t ? `${unique != null ? `${unique} unique after Re-ID · ` : ''}plus ${t.luggage} luggage items` : 'Needs a live camera'} />
               <KpiCard label="Busiest zone" icon={GroupsOutlined} phase="Flow" unit={z?.busiestPct != null ? '% full' : 'people'}
@@ -138,7 +137,7 @@ export function CommandCentre() {
 
   return (
     <>
-      <PageHeader title="Command Centre" purpose="What is happening across the terminal right now."
+      <PageHeader title="Command Centre" purpose="What is happening across your floor right now."
         action={<Button size="small" color="inherit" onClick={reset}>Reset layout</Button>} />
       <Box sx={{ display: 'grid', gap: 3 }}>
         {layout.order.map((sec, i) => {

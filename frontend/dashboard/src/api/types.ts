@@ -297,6 +297,9 @@ export interface RuntimeValues {
   ai_vision_model: string
   privacy_blur: boolean
   ai_brain: BrainId
+  floor_plan: 'terminal' | 'room'
+  room_width: number
+  room_depth: number
   history_retention_days: number
 }
 
@@ -334,3 +337,10 @@ export interface SecurityOverview {
 }
 export interface AuditEntry { at: string; actor: string; action: string; target: string; detail: unknown }
 export interface UserRow { username: string; role: 'viewer' | 'operator' | 'admin'; created_at: string }
+
+export interface RoomScan {
+  width: number; height: number; fov_deg: number
+  points: number[] // x, y, z per point (metres; x right, y up, z away from the camera)
+  colours: number[] // r, g, b per point
+  depth_min: number; depth_max: number; seconds: number; model: string
+}

@@ -7,6 +7,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [1.0.1] — 2026-11-25
 
+### Added (3D Spatial View: your room)
+- 3D Spatial View offers three views: **Terminal (demo)**, **A · My room** and **B · 3D scan**.
+- A · My room: enter the room's width and depth (2–60 m); the 3D view, the Command Centre map and the calibration map draw your room (1 m grid, walls in 3D, 0.5 m density squares) instead of the simulated terminal. Calibrate cameras on the room's floor.
+- B · 3D scan: one camera still → a coloured 3D point cloud, estimated on this Mac by Depth Anything V2 Metric Indoor Small (Apache-2.0, `make depth`, ~100 MB). An estimate, not a measurement; nothing is stored; faces stay pixelated when that setting is on.
+- `lap` is now a declared dependency (ultralytics installed it on first use, which `uv sync` removed).
+
 ### Added (AI brain)
 - Settings → AI brain: choose the copilot's brain from a dropdown: Ollama (local), Claude Code, OpenAI Codex or Gemini CLI. "Sign in with your account" opens the provider's own sign-in page; a code the page shows can be pasted back. Each tool keeps its own login in `~/.aerovision/brains/<id>`, separate from the same tool used elsewhere; Disconnect clears only that folder. Admins only.
 - A subscription brain answers with its own tools switched off, from the live figures AeroVision runs first (cited as usual). Camera images never go to it: scene review and runbook search stay on the local models.

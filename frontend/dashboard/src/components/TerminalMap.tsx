@@ -1,7 +1,8 @@
 import Box from '@mui/material/Box'
 import Typography from '@mui/material/Typography'
 import type { Spatial } from '../api/types'
-import { PLANNED_CAMERAS, UNITS_PER_METRE as U, ZONES, type ZoneKind } from '../config/terminal'
+import { TERMINAL_PLAN, type FloorPlan } from '../config/floorPlan'
+import type { ZoneKind } from '../config/terminal'
 import { tokens } from '../theme/tokens'
 import { CctvGlyph } from './CctvIcon'
 import { type CameraTone, placeCameras, TONE_COLOUR, TONE_LABEL } from './cctv'
@@ -14,35 +15,44 @@ const ZONE_TINT: Record<ZoneKind, string> = {
   arrivals: 'rgba(148, 163, 184, 0.04)',
 }
 
-const poly = (pts: [number, number][]) => pts.map(([x, y]) => `${(x * U).toFixed(1)},${(y * U).toFixed(1)}`).join(' ')
 
 /**
  * Plan view of the simulated terminal: zones, planned camera positions, and, from calibrated cameras, what each
  * real camera covers, live people positions (with short trails) and where people spent time (density).
  */
-export function TerminalMap({ live, cameraName, onCamera, toneOf }: {
+export function TerminalMap({ live, cameraName, onCamera, toneOf, plan = TERMINAL_PLAN }: {
   live?: Spatial | null
+  plan?: FloorPlan // the simulated terminal, or your room
   cameraName?: (id: string) => string
   toneOf?: (id: string) => CameraTone // green live, amber off, red failed
   onCamera?: (id: string) => void // open that camera (calibrated cameras only: planned ones are not real)
 }) {
+  const U = plan.U
+  const poly = (pts: [number, number][]) => pts.map(([x, y]) => `${(x * U).toFixed(1)},${(y * U).toFixed(1)}`).join(' ')
+  const gridStep = plan.grid * U
+  const terminal = plan.kind === 'terminal'
   const maxDensity = Math.max(1, ...(live?.density.map((d) => d.person_seconds) ?? [1]))
   return (
     <Box sx={{ position: 'relative' }}>
-      <Box component="svg" viewBox="0 0 1000 520" role="img" aria-label="Terminal map with zones and planned camera positions"
+      <Box component="svg" viewBox={`0 0 ${plan.viewW} ${plan.viewH}`} role="img" aria-label={terminal ? 'Terminal map with zones and planned camera positions' : 'Map of your room'}
         sx={{ display: 'block', width: '100%', height: 'auto', fontFamily: tokens.fontSans }}>
         <defs>
-          <pattern id="grid" width="20" height="20" patternUnits="userSpaceOnUse">
-            <path d="M20 0H0V20" fill="none" stroke="rgba(148,163,184,0.06)" strokeWidth="1" />
+          <pattern id={`grid-${plan.kind}`} width={terminal ? 20 : gridStep} height={terminal ? 20 : gridStep} patternUnits="userSpaceOnUse">
+            <path d={terminal ? 'M20 0H0V20' : `M${gridStep} 0H0V${gridStep}`} fill="none" stroke={`rgba(148,163,184,${terminal ? 0.06 : 0.12})`} strokeWidth="1" />
           </pattern>
         </defs>
-        <rect width="1000" height="520" fill="url(#grid)" />
-        {/* airside corridor joining the piers to the plaza and the plaza to security */}
-        <path d="M255 140V185M745 140V185M460 290V330" stroke={tokens.borderStrong} strokeWidth="14" strokeLinecap="round" opacity="0.35" />
-        <text x="20" y="318" fill={tokens.textFaint} fontSize="10" letterSpacing="2">LANDSIDE</text>
-        <text x="20" y="178" fill={tokens.textFaint} fontSize="10" letterSpacing="2">AIRSIDE</text>
-        <line x1="20" y1="310" x2="980" y2="310" stroke={tokens.border} strokeDasharray="4 6" />
-        {ZONES.map((z) => (
+        <rect width={plan.viewW} height={plan.viewH} fill={`url(#grid-${plan.kind})`} />
+        {terminal && (
+          <>
+            {/* airside corridor joining the piers to the plaza and the plaza to security */}
+            <path d="M255 140V185M745 140V185M460 290V330" stroke={tokens.borderStrong} strokeWidth="14" strokeLinecap="round" opacity="0.35" />
+            <text x="20" y="318" fill={tokens.textFaint} fontSize="10" letterSpacing="2">LANDSIDE</text>
+            <text x="20" y="178" fill={tokens.textFaint} fontSize="10" letterSpacing="2">AIRSIDE</text>
+            <line x1="20" y1="310" x2="980" y2="310" stroke={tokens.border} strokeDasharray="4 6" />
+          </>
+        )}
+        {!terminal && <text x={plan.viewW - 6} y={plan.viewH - 6} textAnchor="end" fill={tokens.textFaint} fontSize="11">grid 1 m</text>}
+        {plan.zones.map((z) => (
           <g key={z.id}>
             <rect x={z.x} y={z.y} width={z.w} height={z.h} rx="6" fill={ZONE_TINT[z.kind]} stroke={tokens.borderStrong} />
             <text x={z.x + 12} y={z.y + 20} fill={tokens.textMuted} fontSize="12" fontWeight="600">{z.name}</text>
@@ -72,7 +82,7 @@ export function TerminalMap({ live, cameraName, onCamera, toneOf }: {
             </circle>
           </g>
         ))}
-        {placeCameras(PLANNED_CAMERAS, live?.cameras ?? [], U, (id) => cameraName?.(id) ?? id).map((c) => {
+        {placeCameras(plan.planned, live?.cameras ?? [], U, (id) => cameraName?.(id) ?? id, plan.kind === 'room' ? [plan.width, plan.height] : undefined).map((c) => {
           const tone: CameraTone = c.real ? (toneOf?.(c.real) ?? 'live') : 'planned'
           const open = c.real && onCamera ? () => onCamera(c.real!) : undefined
           return (
@@ -91,7 +101,7 @@ export function TerminalMap({ live, cameraName, onCamera, toneOf }: {
       </Box>
       <Box sx={{ display: 'flex', gap: 2.5, flexWrap: 'wrap', px: 2, py: 1.25, borderTop: 1, borderColor: 'divider' }}>
         {[
-          ...(['live', 'inactive', 'failed', 'planned'] as CameraTone[]).map((t) => ({ c: TONE_COLOUR[t], t: TONE_LABEL[t] })),
+          ...((terminal ? ['live', 'inactive', 'failed', 'planned'] : ['live', 'inactive', 'failed']) as CameraTone[]).map((t) => ({ c: TONE_COLOUR[t], t: TONE_LABEL[t] })),
           { c: tokens.accentSoft, t: 'Calibrated camera coverage' },
           { c: tokens.accent, t: 'Person, live' },
           { c: tokens.status.warning, t: 'Time spent (last 5 min)' },

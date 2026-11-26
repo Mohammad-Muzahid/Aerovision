@@ -1,4 +1,4 @@
-import type { AuditEntry, Incident, Incidents, IncidentSeverity, IncidentStatus, SecurityOverview, UserRow, RuntimeValues, SettingsResponse, AiStatus, Brains, BrainSignIn, CopilotAnswer, VlmObservation, Alerts, Camera, CameraCreate, ComponentStatus, BenchRun, CalibrationOut, CurrentModel, GpuResponse, HardwareResponse, History, Pt, Reid, Spatial, HealthResponse, Occupancy, Zone, ZoneIn } from './types'
+import type { AuditEntry, Incident, Incidents, IncidentSeverity, IncidentStatus, SecurityOverview, UserRow, RuntimeValues, SettingsResponse, AiStatus, RoomScan, Brains, BrainSignIn, CopilotAnswer, VlmObservation, Alerts, Camera, CameraCreate, ComponentStatus, BenchRun, CalibrationOut, CurrentModel, GpuResponse, HardwareResponse, History, Pt, Reid, Spatial, HealthResponse, Occupancy, Zone, ZoneIn } from './types'
 
 const BASE = import.meta.env.VITE_API_BASE_URL ?? ''
 
@@ -52,6 +52,7 @@ export const api = {
   history: (days: number, bucket: string, s?: AbortSignal) =>
     getJson<History>(`/api/v1/analytics/history?days=${days}&bucket=${bucket}`, s),
   aiStatus: (s?: AbortSignal) => getJson<AiStatus>('/api/v1/ai/status', s),
+  scanRoom: (cameraId: string, fov: number) => send<RoomScan>('POST', `/api/v1/spatial/scan/${encodeURIComponent(cameraId)}?fov=${fov}`),
   brains: (s?: AbortSignal) => getJson<Brains>('/api/v1/ai/brains', s),
   brainSignIn: (id: string) => send<BrainSignIn>('POST', `/api/v1/ai/brains/${encodeURIComponent(id)}/sign-in`),
   brainSignInCode: (code: string) => send<BrainSignIn>('POST', '/api/v1/ai/brains/sign-in/code', { code }),

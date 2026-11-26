@@ -28,6 +28,7 @@ import { KpiCard } from '../components/KpiCard'
 import { PageHeader } from '../components/PageHeader'
 import { Panel } from '../components/Panel'
 import { TerminalMap } from '../components/TerminalMap'
+import { useFloorPlan } from '../hooks/useFloorPlan'
 import { PLANNED_CAMERAS } from '../config/terminal'
 import { liveTotals, useCameras } from '../hooks/useCameras'
 import { useAlerts, useZones, zoneTotals } from '../hooks/useZones'
@@ -75,6 +76,7 @@ export function CommandCentre() {
   const spatial = usePolling((s) => api.spatial(s), 1000)
   const unique = reid.data?.state === 'running' ? reid.data.active_people : null
   const navigate = useNavigate()
+  const plan = useFloorPlan()
   const open = (id: string) => navigate(`/vision?camera=${id}`)
   const { layout, move, toggle, setSize, reset } = useLayout<Section>('aerovision.commandCentre.layout', DEFAULT)
 
@@ -83,10 +85,10 @@ export function CommandCentre() {
     overview: (
       <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 2fr) minmax(320px, 1fr)' } }}>
           <Box sx={{ display: 'grid', gap: 2, alignContent: 'start', minWidth: 0 }}>
-            <Panel title="Terminal overview"
+            <Panel title={plan.kind === 'room' ? 'Room overview' : 'Terminal overview'}
               subtitle={spatial.data?.cameras.length ? `Live positions from ${spatial.data.cameras.length} calibrated camera(s) · ${spatial.data.people.length} people on the floor`
                 : 'Simulated terminal · calibrate a camera in 3D Spatial View to place people on it'} flush>
-              <TerminalMap live={spatial.data} cameraName={(id) => cameras.find((c) => c.id === id)?.name ?? id} onCamera={open}
+              <TerminalMap plan={plan} live={spatial.data} cameraName={(id) => cameras.find((c) => c.id === id)?.name ?? id} onCamera={open}
                 toneOf={(id) => cameraTone(cameras.find((c) => c.id === id))} />
             </Panel>
             {/* key figures fill the space under the map, beside the status and alerts column */}

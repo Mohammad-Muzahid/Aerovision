@@ -24,3 +24,15 @@ describe('camera icons on the maps', () => {
     expect(placed.filter((p) => p.real)).toHaveLength(3)
   })
 })
+
+describe('room mode floor plan', () => {
+  it('fits your room to the map and keeps metres exact', async () => {
+    const { roomPlan, TERMINAL_PLAN } = await import('../config/floorPlan')
+    const room = roomPlan(6, 5)
+    expect(room.viewW / room.U).toBeCloseTo(6)
+    expect(room.viewH / room.U).toBeCloseTo(5)
+    expect(room.viewH).toBeLessThanOrEqual(600)
+    expect(room.planned).toEqual([]) // no made-up cameras in your room
+    expect(TERMINAL_PLAN.width / TERMINAL_PLAN.height).toBeCloseTo(1000 / 520)
+  })
+})

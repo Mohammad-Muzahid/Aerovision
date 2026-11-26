@@ -65,15 +65,21 @@ export function placeCameras(
   real: { camera_id: string; coverage: [number, number][] }[],
   unitsPerMetre: number,
   nameOf: (id: string) => string,
+  bounds?: [number, number], // floor size in metres: icons stay inside it (your room's walls)
 ): MapCamera[] {
   const slots: MapCamera[] = planned.map((p) => ({ key: p.id, x: p.x / unitsPerMetre, y: p.y / unitsPerMetre, heading: p.heading, real: null, label: p.id }))
   const extra: MapCamera[] = []
   for (const c of real) {
     if (c.coverage.length < 3) continue
     const pose = cameraPose(c.coverage)
-    const at = pose ?? {
+    const at = pose ? { ...pose } : {
       x: c.coverage.reduce((a, p) => a + p[0], 0) / c.coverage.length,
       y: c.coverage.reduce((a, p) => a + p[1], 0) / c.coverage.length, heading: 0,
+    }
+    if (bounds) {
+      const m = Math.min(0.25, bounds[0] / 10, bounds[1] / 10)
+      at.x = Math.min(bounds[0] - m, Math.max(m, at.x))
+      at.y = Math.min(bounds[1] - m, Math.max(m, at.y))
     }
     const free = slots.filter((s) => s.real === null)
     const best = free.sort((a, b) => Math.hypot(a.x - at.x, a.y - at.y) - Math.hypot(b.x - at.x, b.y - at.y))[0]

@@ -7,7 +7,13 @@ it is matched to a *global identity*:
 - the track's mean vector is compared (cosine similarity) with every identity's prototype;
 - identities already held by another live track on the same camera are skipped (one person cannot be in two
   places in one image);
-- the best match at or above ``threshold`` is reused, otherwise a new identity starts.
+- identities the person could not have walked from in the time since they were last seen are skipped
+  (``TransitionGraph``: camera A two seconds ago, camera B 30 m away);
+- two thresholds decide: a best match at or above ``threshold`` (T_high) is reused at once; one between
+  ``threshold_low`` (T_low) and T_high is a *candidate*: the track waits, unlabelled, until it has
+  ``CONFIRM_SAMPLES`` vectors and is matched again on their mean; below T_low a new identity starts. A best
+  match within ``MARGIN`` of the second best is ambiguous and also waits, then starts a new identity rather
+  than risk merging two people (a split ID costs less than a merged one).
 
 Once assigned, a track keeps its identity (no flicker); the identity's prototype keeps learning from it.
 
@@ -24,9 +30,13 @@ from dataclasses import dataclass, field
 
 import numpy as np
 
+from cv.reid.transitions import TransitionGraph
+
 MIN_SAMPLES = 3  # vectors a track needs before it is matched: one bad crop must not decide an identity
 TRACK_FORGET_SECONDS = 5.0  # a track not updated for this long is treated as gone
 PROTOTYPE_MOMENTUM = 0.9  # how slowly an identity's prototype follows new vectors
+CONFIRM_SAMPLES = 8  # vectors a candidate (T_low ≤ similarity < T_high) needs before it is decided
+MARGIN = 0.05  # the best match must beat the second best by this much
 
 
 @dataclass
@@ -37,6 +47,8 @@ class _Track:
     mean: np.ndarray | None = None
     global_id: int | None = None
     last_seen: float = 0.0
+    pending: bool = False  # a candidate match is waiting for more evidence
+    refused: bool = False  # a similar identity was ruled out as unreachable (counted once per track)
 
 
 @dataclass
@@ -78,6 +90,8 @@ class ReidSnapshot:
     handovers: list[Handover]
     linked_tracks: int
     new_identities: int
+    pending_tracks: int = 0  # candidates waiting for more evidence now
+    refused_unreachable: int = 0  # tracks where a similar identity was ruled out by walking time
 
 
 def label(global_id: int) -> str:
@@ -85,9 +99,18 @@ def label(global_id: int) -> str:
 
 
 class IdentityRegistry:
-    def __init__(self, threshold: float = 0.6, ttl_seconds: float = 1800.0) -> None:
-        self.threshold = threshold
+    def __init__(
+        self,
+        threshold: float = 0.6,
+        ttl_seconds: float = 1800.0,
+        threshold_low: float = 0.45,
+        graph: TransitionGraph | None = None,
+    ) -> None:
+        self.threshold = threshold  # T_high
+        self.threshold_low = min(threshold_low, threshold)  # T_low
         self.ttl_seconds = ttl_seconds
+        self.graph = graph or TransitionGraph()
+        self._refused = 0
         self._lock = threading.Lock()
         self._tracks: dict[tuple[str, int], _Track] = {}
         self._identities: dict[int, _Identity] = {}
@@ -117,6 +140,9 @@ class IdentityRegistry:
                 if len(track.vectors) < MIN_SAMPLES:
                     return None
                 track.global_id = self._assign(track, now)
+                track.pending = track.global_id is None
+                if track.global_id is None:
+                    return None
             self._touch(self._identities[track.global_id], track, now)
             gid = track.global_id
             pending, self._pending = self._pending, []
@@ -189,10 +215,15 @@ class IdentityRegistry:
                 handovers=handovers,
                 linked_tracks=self._linked,
                 new_identities=self._created,
+                pending_tracks=sum(
+                    1 for t in self._tracks.values() if t.pending and now - t.last_seen < TRACK_FORGET_SECONDS
+                ),
+                refused_unreachable=self._refused,
             )
 
     # ── internals (caller holds the lock) ────────────────────────────────────────────────────────────
-    def _assign(self, track: _Track, now: float) -> int:
+    def _assign(self, track: _Track, now: float) -> int | None:
+        """The identity for a track, or None when a candidate match needs more evidence first."""
         assert track.mean is not None  # noqa: S101  set by observe() before this is called
         taken = {
             t.global_id
@@ -202,13 +233,31 @@ class IdentityRegistry:
             and t.global_id is not None
             and now - t.last_seen < TRACK_FORGET_SECONDS
         }
-        best_id, best_sim = None, self.threshold
+        scored: list[tuple[float, int]] = []
         for identity in self._identities.values():
             if identity.global_id in taken:
                 continue
             sim = float(identity.prototype @ track.mean)
-            if sim >= best_sim:
-                best_id, best_sim = identity.global_id, sim
+            if sim < self.threshold_low:
+                continue
+            if not self._reachable(identity, track.camera_id, now):
+                if not track.refused:
+                    track.refused = True
+                    self._refused += 1
+                continue
+            scored.append((sim, identity.global_id))
+        scored.sort(reverse=True)
+        best_id: int | None = None
+        best_sim = 0.0
+        if scored:
+            best_sim, gid = scored[0]
+            clear = len(scored) == 1 or best_sim - scored[1][0] >= MARGIN
+            if clear and best_sim >= self.threshold:
+                best_id = gid
+            elif len(track.vectors) < CONFIRM_SAMPLES:
+                return None  # candidate or ambiguous: wait for more crops
+            elif clear:
+                best_id = gid  # still a candidate on the mean of more crops: accepted
         if best_id is not None:
             identity = self._identities[best_id]
             identity.match_similarity = round(best_sim, 3)
@@ -230,6 +279,15 @@ class IdentityRegistry:
         )
         self._created += 1
         return gid
+
+    def _reachable(self, identity: _Identity, camera_id: str, now: float) -> bool:
+        if (
+            camera_id in identity.last_camera_seen
+            and now - identity.last_camera_seen[camera_id] < TRACK_FORGET_SECONDS
+        ):
+            return True  # seen here a moment ago
+        last = max(identity.last_camera_seen, key=lambda c: identity.last_camera_seen[c])
+        return self.graph.reachable(last, camera_id, now - identity.last_camera_seen[last])
 
     def _touch(self, identity: _Identity, track: _Track, now: float) -> None:
         assert track.mean is not None  # noqa: S101

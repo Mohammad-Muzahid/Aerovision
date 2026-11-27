@@ -115,6 +115,27 @@ export function ReidPage() {
               </Typography>
             )}
           </Panel>
+          <Panel title="Walking times" subtitle="Least time between calibrated cameras' floor areas · faster reappearances are not linked">
+            {r && r.transitions.length > 0 ? (
+              <Box sx={{ display: 'grid', gap: 1 }}>
+                {r.transitions.map((t) => (
+                  <Box key={`${t.from_camera}-${t.to_camera}`} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
+                    <Typography variant="body2" noWrap sx={{ flex: 1, minWidth: 0 }}>
+                      {name(t.from_camera)} ↔ {name(t.to_camera)}
+                    </Typography>
+                    <Typography variant="caption" color="text.secondary">{t.distance_m === 0 ? 'overlap' : `${t.distance_m.toFixed(1)} m`}</Typography>
+                    <Typography variant="body2" sx={{ fontFamily: tokens.fontMono, width: 64, textAlign: 'right' }}>
+                      {t.min_seconds === 0 ? '0 s' : formatSeconds(t.min_seconds)}
+                    </Typography>
+                  </Box>
+                ))}
+              </Box>
+            ) : (
+              <Typography variant="caption" color="text.secondary">
+                Appears when two or more cameras are calibrated on 3D Spatial View. Until then any camera can follow any other.
+              </Typography>
+            )}
+          </Panel>
           <Panel title="Model">
             <Box component="dl" sx={{ m: 0, display: 'grid', gridTemplateColumns: 'auto 1fr', columnGap: 3, rowGap: 1 }}>
               {([
@@ -122,6 +143,9 @@ export function ReidPage() {
                 ['Model', r?.model ?? '—'],
                 ['Device', r?.device?.toUpperCase() ?? '—'],
                 ['Link threshold', r?.threshold != null ? `similarity ≥ ${r.threshold}` : '—'],
+                ['Candidates', r?.threshold_low != null ? `${r.threshold_low} to ${r.threshold}: wait for more images` : '—'],
+                ['Waiting now', r ? String(r.pending_tracks) : '—'],
+                ['Ruled out by walking time', r ? String(r.refused_unreachable) : '—'],
                 ['Crops embedded', r ? r.crops_embedded.toLocaleString() : '—'],
                 ['Crops dropped', r ? r.crops_dropped.toLocaleString() : '—'],
                 ['Time per batch', r?.embed_ms != null ? `${r.embed_ms} ms` : '—'],

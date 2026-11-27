@@ -51,6 +51,7 @@ class Settings(BaseSettings):
     reid_enabled: bool = True
     reid_weights: str = "models/reid/osnet_x1_0_msmt17.pth"
     reid_threshold: float = Field(default=0.6, ge=0.3, le=0.95)  # cosine similarity to link two tracks
+    reid_threshold_low: float = Field(default=0.45, ge=0.2, le=0.95)  # below this: always a new identity
     reid_ttl_seconds: float = Field(default=1800.0, ge=60.0, le=86400.0)  # forget identities after this
 
     # AI copilot, RAG and VLM (Phase 7). Local models through Ollama: free, nothing leaves this machine.

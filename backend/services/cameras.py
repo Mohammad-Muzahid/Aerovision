@@ -21,11 +21,12 @@ from backend.core.files import load_or_quarantine
 from backend.schemas.health import ComponentState, ComponentStatus
 from backend.services.floor_layout import FloorLayout, default_layout
 from cv.analytics.zones import MIN_POINTS, Zone, ZoneAnalyzer, ZoneKind, ZoneStats
-from cv.calibration.homography import Calibration
+from cv.calibration.homography import Calibration, coverage
 from cv.calibration.homography import solve as solve_calibration
 from cv.detection.yolo import Detector
 from cv.reid.registry import IdentityRegistry
 from cv.reid.service import Embedder, ReidService
+from cv.reid.transitions import TransitionGraph
 from cv.spatial.floor import FloorMap
 from video.pipelines.camera import CameraPipeline, CameraState
 from video.sources.base import SourceKind, SourceSpec, VideoSource
@@ -117,10 +118,16 @@ class CameraManager:
             settings.calibration_store, settings, "calibration.json"
         )
         self.reid: ReidService | None = None
+        self.transitions = TransitionGraph()  # least walking time between calibrated cameras (Re-ID)
         if settings.reid_enabled:
             self.reid = ReidService(
                 embedder_factory or osnet_factory(settings),
-                IdentityRegistry(settings.reid_threshold, settings.reid_ttl_seconds),
+                IdentityRegistry(
+                    settings.reid_threshold,
+                    settings.reid_ttl_seconds,
+                    settings.reid_threshold_low,
+                    self.transitions,
+                ),
             )
         self._settings = settings
         self._store = Path(settings.camera_store)
@@ -403,9 +410,14 @@ class CameraManager:
         no_cals: builtins.list[Calibration] = []
         for cal in load_or_quarantine(self._calibration_store, parse, no_cals):
             self.floor.set_calibration(cal)
+        self._sync_transitions()
+
+    def _sync_transitions(self) -> None:
+        self.transitions.rebuild({c.camera_id: coverage(c) for c in self.floor.calibrations()})
 
     def _save_calibrations(self) -> None:
         _write_json(self._calibration_store, [asdict(c) for c in self.floor.calibrations()])
+        self._sync_transitions()
 
     @staticmethod
     def _settings_path(value: str, settings: Settings, default_name: str) -> Path:

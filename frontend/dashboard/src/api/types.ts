@@ -164,6 +164,7 @@ export interface Reid {
   device: string | null
   model: string | null
   threshold: number | null
+  threshold_low: number | null
   ttl_seconds: number | null
   crops_embedded: number
   crops_dropped: number
@@ -173,6 +174,9 @@ export interface Reid {
   cross_camera: number
   linked_tracks: number
   handovers: Handover[]
+  transitions: { from_camera: string; to_camera: string; distance_m: number; min_seconds: number }[]
+  pending_tracks: number
+  refused_unreachable: number
   identities: Identity[]
 }
 
@@ -305,6 +309,7 @@ export interface RuntimeValues {
   detection_confidence: number
   luggage_confidence: number
   reid_threshold: number
+  reid_threshold_low: number
   camera_offline_after: number
   over_capacity_after: number
   clear_after: number

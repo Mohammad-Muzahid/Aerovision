@@ -135,10 +135,16 @@ export function SettingsPage() {
           <CameraImages />
         </Panel>
         <Panel title="Re-ID" subtitle="How alike two people must look to be linked across cameras">
-          <Field label="Link threshold" help="Higher: fewer wrong links, more missed ones">
+          <Field label="Link threshold" help="At or above: linked at once. Higher: fewer wrong links, more missed ones">
             <Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
               <Slider value={draft.reid_threshold} min={0.3} max={0.95} step={0.01} onChange={(_, v) => set('reid_threshold', v as number)} aria-label="Re-ID threshold" />
               <Typography sx={{ fontFamily: tokens.fontMono, fontSize: 13, width: 40 }}>{draft.reid_threshold.toFixed(2)}</Typography>
+            </Box>
+          </Field>
+          <Field label="Candidate threshold" help="Between this and the link threshold: the person waits for more images before a decision. Below it: a new person">
+            <Box sx={{ display: 'flex', gap: 2, alignItems: 'center' }}>
+              <Slider value={Math.min(draft.reid_threshold_low, draft.reid_threshold)} min={0.2} max={0.95} step={0.01} onChange={(_, v) => set('reid_threshold_low', v as number)} aria-label="Re-ID candidate threshold" />
+              <Typography sx={{ fontFamily: tokens.fontMono, fontSize: 13, width: 40 }}>{Math.min(draft.reid_threshold_low, draft.reid_threshold).toFixed(2)}</Typography>
             </Box>
           </Field>
         </Panel>

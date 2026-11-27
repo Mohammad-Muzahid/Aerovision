@@ -33,6 +33,7 @@ class RuntimeConfig(BaseModel):
     detection_confidence: float = Field(ge=0.05, le=0.95)
     luggage_confidence: float = Field(ge=0.05, le=0.95)
     reid_threshold: float = Field(ge=0.3, le=0.95)
+    reid_threshold_low: float = Field(ge=0.2, le=0.95)
     camera_offline_after: float = Field(ge=3, le=300)
     over_capacity_after: float = Field(ge=1, le=300)
     clear_after: float = Field(ge=0, le=120)
@@ -77,7 +78,8 @@ class RuntimeSettings:
         return RuntimeConfig.model_construct(
             model_weights=s.model_weights, detection_image_size=s.detection_image_size,  # type: ignore[arg-type]
             detection_confidence=s.detection_confidence, luggage_confidence=s.luggage_confidence,
-            reid_threshold=s.reid_threshold, camera_offline_after=m._offline_after,
+            reid_threshold=s.reid_threshold, reid_threshold_low=s.reid_threshold_low,
+            camera_offline_after=m._offline_after,
             over_capacity_after=m._over_after, clear_after=m._clear_after, timezone=s.timezone,
             ai_chat_model=s.ai_chat_model, ai_vision_model=s.ai_vision_model, privacy_blur=s.privacy_blur,
             ai_brain=s.ai_brain,  # type: ignore[arg-type]
@@ -108,7 +110,8 @@ class RuntimeSettings:
     def _apply(self, cfg: RuntimeConfig, restart: bool) -> None:
         s = self._settings
         live = (
-            "reid_threshold", "timezone", "ai_chat_model", "ai_vision_model", "privacy_blur", "ai_brain",
+            "reid_threshold", "reid_threshold_low", "timezone", "ai_chat_model", "ai_vision_model",
+            "privacy_blur", "ai_brain",
         )  # fmt: skip
         for name in (*DETECTION_FIELDS, *live, "history_retention_days"):
             setattr(s, name, getattr(cfg, name))
@@ -117,6 +120,7 @@ class RuntimeSettings:
         self._monitor._clear_after = cfg.clear_after
         if self._cameras.reid is not None:
             self._cameras.reid.registry.threshold = cfg.reid_threshold
+            self._cameras.reid.registry.threshold_low = min(cfg.reid_threshold_low, cfg.reid_threshold)
         copilot = self.copilot
         if copilot is not None:
             copilot.llm.chat_model, copilot.llm.vision_model = cfg.ai_chat_model, cfg.ai_vision_model

@@ -7,7 +7,7 @@ from pathlib import Path
 from fastapi import APIRouter, Depends, Request
 
 from backend.config.settings import Settings, get_settings
-from backend.schemas.reid import HandoverOut, IdentityOut, ReidOut
+from backend.schemas.reid import HandoverOut, IdentityOut, ReidOut, TransitionOut
 from backend.services.cameras import CameraManager
 
 router = APIRouter(tags=["reid"])
@@ -36,6 +36,7 @@ def reid(request: Request, settings: Settings = Depends(get_settings)) -> ReidOu
         device=status.device,
         model=Path(settings.reid_weights).stem,
         threshold=service.registry.threshold,
+        threshold_low=service.registry.threshold_low,
         ttl_seconds=service.registry.ttl_seconds,
         crops_embedded=status.embedded,
         crops_dropped=status.dropped,
@@ -45,6 +46,9 @@ def reid(request: Request, settings: Settings = Depends(get_settings)) -> ReidOu
         cross_camera=snap.cross_camera,
         linked_tracks=snap.linked_tracks,
         handovers=[HandoverOut(**h.__dict__) for h in snap.handovers],
+        transitions=[TransitionOut(**e.__dict__) for e in service.registry.graph.edges()],
+        pending_tracks=snap.pending_tracks,
+        refused_unreachable=snap.refused_unreachable,
         identities=[
             IdentityOut(
                 global_id=i.global_id,

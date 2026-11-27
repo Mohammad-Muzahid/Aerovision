@@ -20,6 +20,13 @@ class HandoverOut(BaseModel):
     mean_transit_seconds: float | None
 
 
+class TransitionOut(BaseModel):
+    from_camera: str
+    to_camera: str
+    distance_m: float  # gap between the cameras' floor coverage (straight line, a lower bound)
+    min_seconds: float  # least walking time; a faster reappearance is refused as a match
+
+
 class ReidOut(BaseModel):
     enabled: bool
     state: str  # off, loading, running, failed
@@ -27,6 +34,7 @@ class ReidOut(BaseModel):
     device: str | None
     model: str | None
     threshold: float | None
+    threshold_low: float | None = None
     ttl_seconds: float | None
     crops_embedded: int
     crops_dropped: int
@@ -36,4 +44,7 @@ class ReidOut(BaseModel):
     cross_camera: int
     linked_tracks: int
     handovers: list[HandoverOut]
+    transitions: list[TransitionOut] = []
+    pending_tracks: int = 0
+    refused_unreachable: int = 0
     identities: list[IdentityOut]

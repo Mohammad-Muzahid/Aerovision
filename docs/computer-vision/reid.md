@@ -14,7 +14,17 @@
 - **Matching:** a track gets a global ID after 3 crops. Its mean vector is compared with each identity's
   prototype; the best at or above the threshold (default 0.6, `AEROVISION_REID_THRESHOLD`) is reused, otherwise
   a new ID starts. An ID held by another live track on the same camera is never reused. Once assigned, a track
-  keeps its ID. The camera transition graph and two-threshold scheme below are not built yet.
+  keeps its ID.
+- **Two thresholds** (`cv/reid/registry.py`): similarity ≥ T_high (default 0.6, *Link threshold*) links at
+  once; T_low ≤ s < T_high (default 0.45, *Candidate threshold*, `AEROVISION_REID_THRESHOLD_LOW`) makes the
+  track a candidate that stays unlabelled until it has 8 crops, then is decided on their mean; below T_low a
+  new ID starts. A best match less than 0.05 above the second best is ambiguous: it also waits, and then starts
+  a new ID rather than merge two people. Both thresholds are in Settings → Re-ID.
+- **Camera transition graph** (`cv/reid/transitions.py`): for every pair of calibrated cameras, the gap between
+  their floor coverage areas (0 when they overlap) and the least walking time at 3 m/s. A match to an identity
+  last seen on another camera less than that time ago (minus 1 s slack) is refused and counted. The gap is a
+  straight line, so it is a lower bound; walls are not taken into account. Uncalibrated cameras are not
+  constrained. Shown on *Re-ID Intelligence → Walking times*.
 - **Handovers:** counted once, when a track on a new camera is linked, so overlapping views do not count a
   person walking back and forth.
 - **Measured on this Mac (MPS):** the same crop and its mirror image score 0.97–0.99; four different people in

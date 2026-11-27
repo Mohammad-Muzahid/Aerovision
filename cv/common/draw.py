@@ -15,6 +15,11 @@ CLASS_COLOURS: dict[str, tuple[int, int, int]] = {
     "backpack": (94, 197, 34),
     "handbag": (182, 92, 236),
     "suitcase": (36, 191, 251),
+    "trolley": (0, 140, 255),
+    "wheelchair": (255, 255, 255),
+    "car": (160, 160, 160),
+    "bus": (160, 160, 160),
+    "truck": (160, 160, 160),
 }
 DEFAULT_COLOUR = (200, 200, 200)
 

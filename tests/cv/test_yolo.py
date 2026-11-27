@@ -26,7 +26,17 @@ def test_yolo_finds_people_in_the_sample_image():
     assert len(people) >= 3  # the sample shows four people beside a bus
     assert all(0.0 < d.confidence <= 1.0 for d in detections)
     assert times.inference > 0
-    assert {d.label for d in detections} <= {"person", "backpack", "handbag", "suitcase"}
+    assert {d.label for d in detections} <= {
+        "person",
+        "backpack",
+        "handbag",
+        "suitcase",
+        "bus",
+        "car",
+        "truck",
+    }
+    buses = [d for d in detections if d.label == "bus"]
+    assert buses and buses[0].class_id == 5  # vehicles keep their COCO id
 
 
 @pytest.mark.model

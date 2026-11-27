@@ -20,4 +20,6 @@ introduced it. TensorRT engines are hardware-specific: build them on the GPU tha
 | YOLO26s (detection, default) | Ultralytics 8.4.218 assets v8.4.0 | `https://github.com/ultralytics/assets/releases/download/v8.4.0/yolo26s.pt` (downloaded automatically on first camera start) | AGPL-3.0 | COCO (80 classes; the project uses person, backpack, handbag, suitcase) | 960 | 0.3.1 |
 | YOLO26n (detection, faster) | Ultralytics 8.4.218 assets v8.4.0 | `https://github.com/ultralytics/assets/releases/download/v8.4.0/yolo26n.pt` (downloaded automatically on first camera start) | AGPL-3.0 | COCO (80 classes; the project uses person, backpack, handbag, suitcase) | 640 | Phase 1 |
 
+| YOLOE-26s airport (optional, trolley and wheelchair) | Ultralytics 8.4.218, YOLOE-26s-seg prompted with fixed class names | `make models-extended` (downloads yoloe-26s-seg.pt and the MobileCLIP2 text encoder into `models/detection/yoloe/`) | AGPL-3.0 | zero-shot; not trained or measured on airport data | 960 | after v1.0 |
+
 Because Ultralytics YOLO is AGPL-3.0, AeroVision 3D is licensed AGPL-3.0 as well (see `LICENSE`).

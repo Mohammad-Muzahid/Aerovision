@@ -17,7 +17,7 @@ import time
 from pathlib import Path
 from typing import Any, Protocol
 
-from cv.detection.types import AIRPORT_CLASSES, Detection, StageTimes
+from cv.detection.types import AIRPORT_CLASSES, CLASS_ALIASES, Detection, StageTimes
 from inference.base.lock import INFERENCE_LOCK
 from video.sources.base import Frame
 
@@ -54,6 +54,13 @@ class YoloTracker:
         self._model: Any = YOLO(str(weights))
         self._device = device
         self._classes = classes or AIRPORT_CLASSES
+        # the model's class index → this project's class id, matched by name (COCO and YOLOE models differ)
+        by_name = {name: cid for cid, name in self._classes.items()}
+        self._index: dict[int, int] = {}
+        for idx, name in (getattr(self._model, "names", None) or {}).items():
+            cid = by_name.get(CLASS_ALIASES.get(str(name), str(name)))
+            if cid is not None:
+                self._index[int(idx)] = cid
         # per-class thresholds; classes not listed use ``confidence``
         self._thresholds = {c: (class_confidence or {}).get(c, confidence) for c in self._classes}
         self._confidence = min(self._thresholds.values())
@@ -72,7 +79,7 @@ class YoloTracker:
                 persist=True,
                 tracker=self._tracker,
                 device=self._device,
-                classes=list(self._classes),
+                classes=list(self._index),
                 conf=self._confidence,
                 imgsz=self._image_size,
                 verbose=False,
@@ -108,8 +115,8 @@ class YoloTracker:
             d
             for d in (
                 Detection(
-                    class_id=c,
-                    label=self._classes.get(c, str(c)),
+                    class_id=self._index.get(c, c),
+                    label=self._classes.get(self._index.get(c, c), str(c)),
                     confidence=round(p, 3),
                     box=(b[0], b[1], b[2], b[3]),
                     track_id=t,

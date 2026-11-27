@@ -35,6 +35,7 @@ data/datasets/
 !data/**/.gitkeep
 models/**/*.pt
 models/**/*.pth
+models/**/*.ts
 models/**/*.onnx
 models/**/*.engine
 models/**/*.plan

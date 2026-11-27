@@ -4,10 +4,29 @@ from __future__ import annotations
 
 from dataclasses import dataclass, field
 
-# COCO classes relevant to a terminal. COCO has no "trolley" class; luggage carts come with a custom
-# model later. Keys are COCO class ids as used by the pretrained YOLO weights.
-AIRPORT_CLASSES: dict[int, str] = {0: "person", 24: "backpack", 26: "handbag", 28: "suitcase"}
+# Classes relevant to a terminal. Keys below 80 are COCO class ids as used by the pretrained YOLO weights.
+# COCO has no trolley or wheelchair: ids 80 and 81 are this project's own, and only an open-vocabulary model
+# (YOLOE built by scripts/models/build_yoloe_airport.py) finds them. A model's own class names are mapped to
+# these by name, so both kinds of model give the same ids.
+AIRPORT_CLASSES: dict[int, str] = {
+    0: "person",
+    24: "backpack",
+    26: "handbag",
+    28: "suitcase",
+    2: "car",
+    5: "bus",
+    7: "truck",
+    80: "trolley",
+    81: "wheelchair",
+}
 LUGGAGE_CLASSES: frozenset[int] = frozenset({24, 26, 28})
+VEHICLE_CLASSES: frozenset[int] = frozenset({2, 5, 7})
+# names an open-vocabulary model is prompted with, and what they mean here
+CLASS_ALIASES: dict[str, str] = {
+    "luggage cart": "trolley",
+    "luggage trolley": "trolley",
+    "baggage cart": "trolley",
+}
 
 
 @dataclass(frozen=True)

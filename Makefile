@@ -8,7 +8,7 @@ WEB     := frontend/dashboard
 API_HOST ?= 127.0.0.1
 API_PORT ?= 8000
 
-.PHONY: help setup models depth db ai cert backup restore dev backend frontend test test-python test-web lint format typecheck docker-up docker-down benchmark clean
+.PHONY: help setup models models-extended depth db ai cert backup restore dev backend frontend test test-python test-web lint format typecheck docker-up docker-down benchmark clean
 
 help: ## List the commands
 	@grep -E '^[a-z-]+:.*## ' $(MAKEFILE_LIST) | awk -F':.*## ' '{printf "  \033[36m%-12s\033[0m %s\n", $$1, $$2}'
@@ -18,6 +18,9 @@ setup: ## Create .venv (API, CV extras, dev tools) and install the dashboard's p
 	$(MAKE) --no-print-directory models
 	cd $(WEB) && npm ci
 	@test -f .env || (cp .env.example .env && echo "Created .env from .env.example")
+
+models-extended: ## Optional: build the YOLOE detector that also finds trolleys and wheelchairs (zero-shot, ~300 MB download)
+	uv run python scripts/models/build_yoloe_airport.py
 
 models: ## Download the model weights (YOLO26s detection, YOLO26n pose for face masking, OSNet Re-ID); skips files already present
 	@mkdir -p models/detection models/reid

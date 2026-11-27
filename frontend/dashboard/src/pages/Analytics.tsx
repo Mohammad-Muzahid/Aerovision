@@ -1,6 +1,4 @@
 import Box from '@mui/material/Box'
-import FormControlLabel from '@mui/material/FormControlLabel'
-import Switch from '@mui/material/Switch'
 import Table from '@mui/material/Table'
 import TableBody from '@mui/material/TableBody'
 import TableCell from '@mui/material/TableCell'
@@ -33,18 +31,15 @@ export function Analytics() {
   const { cameras } = useCameras(10000)
   const name = (id: string) => cameras.find((c) => c.id === id)?.name ?? id
   const h = history.data
-  const [showDeleted, setShowDeleted] = useState(false)
-  // history keeps zones you have since deleted; they are hidden unless you ask for them
+  // history keeps zones you have since deleted; only zones that still exist are shown
   const current = useMemo(() => new Set(h?.current_zones ?? []), [h])
-  const deleted = useMemo(() => new Set((h?.series ?? []).map((r) => r.zone_id).filter((id) => !current.has(id))), [h, current])
-  const keep = (id: string) => showDeleted || current.has(id)
-  const label = (id: string, n: string) => (current.has(id) ? n : `${n} (deleted)`)
+  const keep = (id: string) => current.has(id)
 
   // the trend chart reuses the live occupancy chart: one line per zone, mean people per bucket
   const trend: Occupancy | null = (() => {
     const series = (h?.series ?? []).filter((r) => keep(r.zone_id))
     if (!series.length) return null
-    const zones = [...new Map(series.map((r) => [r.zone_id, { id: r.zone_id, name: label(r.zone_id, r.zone_name) } as Zone])).values()]
+    const zones = [...new Map(series.map((r) => [r.zone_id, { id: r.zone_id, name: r.zone_name } as Zone])).values()]
     const byTime = new Map<string, Record<string, number | string | null>>()
     for (const r of series) {
       const row = byTime.get(r.bucket) ?? { at: r.bucket }
@@ -58,7 +53,7 @@ export function Analytics() {
   const profile = (() => {
     const zones = new Map<string, { name: string; hours: (number | null)[] }>()
     for (const r of (h?.hour_of_day ?? []).filter((x) => keep(x.zone_id))) {
-      const z = zones.get(r.zone_id) ?? { name: label(r.zone_id, r.zone_name), hours: HOURS.map(() => null) }
+      const z = zones.get(r.zone_id) ?? { name: r.zone_name, hours: HOURS.map(() => null) }
       z.hours[r.hour] = r.mean
       zones.set(r.zone_id, z)
     }
@@ -82,14 +77,10 @@ export function Analytics() {
         </Panel>
       ) : (
         <Box sx={{ display: 'grid', gap: 2 }}>
-          <Panel title="People per zone" subtitle={`Mean people per ${bucket} · last ${days === 1 ? '24 hours' : `${days} days`} · ${h?.timezone ?? ''}`}
-            action={deleted.size > 0 && (
-              <FormControlLabel sx={{ mr: 0 }} label={<Typography variant="caption" color="text.secondary">Show {deleted.size} deleted zone{deleted.size > 1 ? 's' : ''}</Typography>}
-                control={<Switch size="small" checked={showDeleted} onChange={(e) => setShowDeleted(e.target.checked)} />} />
-            )}>
+          <Panel title="People per zone" subtitle={`Mean people per ${bucket} · last ${days === 1 ? '24 hours' : `${days} days`} · ${h?.timezone ?? ''}`}>
             {trend ? <OccupancyChart data={trend} emptyText={`Only one ${bucket} has samples in this period so far. The line appears from the second ${bucket}.`} /> : (
               <Typography variant="caption" color="text.secondary">
-                {deleted.size && !showDeleted ? 'Only deleted zones have history in this period.' : 'No zone samples stored yet.'} Zones are sampled every 5 s while their camera is live.
+                No samples for your current zones in this period. Zones are sampled every 5 s while their camera is live.
               </Typography>
             )}
           </Panel>

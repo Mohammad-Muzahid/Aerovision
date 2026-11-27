@@ -1,12 +1,7 @@
 import Box from '@mui/material/Box'
-import Button from '@mui/material/Button'
 import IconButton from '@mui/material/IconButton'
-import ToggleButton from '@mui/material/ToggleButton'
-import ToggleButtonGroup from '@mui/material/ToggleButtonGroup'
 import Tooltip from '@mui/material/Tooltip'
 import Typography from '@mui/material/Typography'
-import ArrowDownwardOutlined from '@mui/icons-material/ArrowDownwardOutlined'
-import ArrowUpwardOutlined from '@mui/icons-material/ArrowUpwardOutlined'
 import ExpandLessOutlined from '@mui/icons-material/ExpandLessOutlined'
 import ExpandMoreOutlined from '@mui/icons-material/ExpandMoreOutlined'
 import type { ReactNode } from 'react'
@@ -39,21 +34,13 @@ type Section = 'cameras' | 'overview' | 'compute'
 const TITLES: Record<Section, string> = { cameras: 'Live cameras', overview: 'Floor overview and key figures', compute: 'Compute' }
 const DEFAULT = { order: ['cameras', 'overview', 'compute'] as Section[], collapsed: [] as Section[], size: 'M' as const }
 const cols = (n: number) => `repeat(${n}, minmax(0, 1fr))`
-const COLUMNS: Record<'S' | 'M' | 'L', Record<string, string>> = {
-  S: { xs: cols(2), md: cols(3), xl: cols(4) }, M: { xs: cols(1), md: cols(2), xl: cols(3) }, L: { xs: cols(1), lg: cols(2) },
-}
+const COLUMNS = { xs: cols(1), sm: cols(2), lg: cols(3), xl: cols(4) } // one tile size: up to four across on a wide screen
 
-function SectionBar({ title, first, last, collapsed, onUp, onDown, onToggle, extra }: {
-  title: string; first: boolean; last: boolean; collapsed: boolean
-  onUp: () => void; onDown: () => void; onToggle: () => void; extra?: ReactNode
-}) {
+function SectionBar({ title, collapsed, onToggle }: { title: string; collapsed: boolean; onToggle: () => void }) {
   return (
     <Box sx={{ display: 'flex', alignItems: 'center', gap: 0.5, mb: 1 }}>
       <Typography variant="overline" color="text.secondary" sx={{ letterSpacing: 1.5 }}>{title}</Typography>
       <Box sx={{ ml: 'auto', display: 'flex', alignItems: 'center', gap: 0.5 }}>
-        {extra}
-        <Tooltip title="Move up"><span><IconButton size="small" disabled={first} onClick={onUp} aria-label={`Move ${title} up`}><ArrowUpwardOutlined fontSize="small" /></IconButton></span></Tooltip>
-        <Tooltip title="Move down"><span><IconButton size="small" disabled={last} onClick={onDown} aria-label={`Move ${title} down`}><ArrowDownwardOutlined fontSize="small" /></IconButton></span></Tooltip>
         <Tooltip title={collapsed ? 'Show' : 'Hide'}>
           <IconButton size="small" onClick={onToggle} aria-label={`${collapsed ? 'Show' : 'Hide'} ${title}`} aria-expanded={!collapsed}>
             {collapsed ? <ExpandMoreOutlined fontSize="small" /> : <ExpandLessOutlined fontSize="small" />}
@@ -77,10 +64,10 @@ export function CommandCentre() {
   const navigate = useNavigate()
   const plan = useFloorPlan()
   const open = (id: string) => navigate(`/vision?camera=${id}`)
-  const { layout, move, toggle, setSize, reset } = useLayout<Section>('aerovision.commandCentre.layout', DEFAULT)
+  const { layout, toggle } = useLayout<Section>('aerovision.commandCentre.layout', DEFAULT)
 
   const content: Record<Section, ReactNode> = {
-    cameras: <CameraWall cameras={cameras} refresh={refresh} loading={loading} error={error} columns={COLUMNS[layout.size]} />,
+    cameras: <CameraWall cameras={cameras} refresh={refresh} loading={loading} error={error} columns={COLUMNS} />,
     overview: (
       <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 2fr) minmax(320px, 1fr)' } }}>
           <Box sx={{ display: 'grid', gap: 2, alignContent: 'start', minWidth: 0 }}>
@@ -137,20 +124,13 @@ export function CommandCentre() {
 
   return (
     <>
-      <PageHeader title="Command Centre" purpose="What is happening across your floor right now."
-        action={<Button size="small" color="inherit" onClick={reset}>Reset layout</Button>} />
+      <PageHeader title="Command Centre" purpose="What is happening across your floor right now." />
       <Box sx={{ display: 'grid', gap: 3 }}>
-        {layout.order.map((sec, i) => {
+        {DEFAULT.order.map((sec) => {
           const collapsed = layout.collapsed.includes(sec)
           return (
             <Box key={sec} component="section" aria-label={TITLES[sec]}>
-              <SectionBar title={TITLES[sec]} first={i === 0} last={i === layout.order.length - 1} collapsed={collapsed}
-                onUp={() => move(sec, -1)} onDown={() => move(sec, 1)} onToggle={() => toggle(sec)}
-                extra={sec === 'cameras' && !collapsed && cameras.length > 0 ? (
-                  <ToggleButtonGroup size="small" exclusive value={layout.size} onChange={(_, v) => v && setSize(v)} aria-label="Camera tile size" sx={{ mr: 1 }}>
-                    <ToggleButton value="S">S</ToggleButton><ToggleButton value="M">M</ToggleButton><ToggleButton value="L">L</ToggleButton>
-                  </ToggleButtonGroup>
-                ) : undefined} />
+              <SectionBar title={TITLES[sec]} collapsed={collapsed} onToggle={() => toggle(sec)} />
               {!collapsed && content[sec]}
             </Box>
           )

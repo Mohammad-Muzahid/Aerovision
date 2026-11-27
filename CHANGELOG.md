@@ -19,7 +19,8 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - A placed camera sits against its wall on the side it faces (2D maps), and in 3D it is a small camera model fixed to the wall (plate, arm, body tilted down, coloured by status) instead of a screen-facing icon, so walls hide it from behind. Its name floats just above it.
 - New logo and browser icon: an aircraft inside a camera tracking ring, in the original navy and sky blue.
 - Analytics: with only one hour (or day) of samples, the chart says so instead of "one every 0 s".
-- Analytics hides zones you have deleted (their history stays in the database); a "Show deleted zones" switch brings them back, labelled "(deleted)". `GET /analytics/history` now returns `current_zones`.
+- Analytics shows only zones that still exist (a deleted zone's history stays in the database until the retention period ends). `GET /analytics/history` now returns `current_zones`.
+- Command Centre: one camera tile size (one to four across by screen width); the S/M/L size switch, the move up/down buttons and Reset layout are gone. Sections keep their show/hide toggle.
 
 ### Removed
 - The simulated terminal (demo map, its zones and planned camera positions) and the `floor_plan`, `room_width` and `room_depth` settings.

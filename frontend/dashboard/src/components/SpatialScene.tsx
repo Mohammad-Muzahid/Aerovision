@@ -5,7 +5,6 @@ import * as THREE from 'three'
 import type { Spatial } from '../api/types'
 import { type FloorPlan, solidWalls } from '../config/floorPlan'
 import { tokens } from '../theme/tokens'
-import { CctvIcon } from './CctvIcon'
 import { DOOR_COLOUR } from './FloorMapView'
 import { type CameraTone, placeCameras, TONE_COLOUR, TONE_LABEL } from './cctv'
 
@@ -27,6 +26,29 @@ function WallPanel({ a, b, h0, h1, at, opacity }: { a: [number, number]; b: [num
       <boxGeometry args={[len, h1 - h0, WALL_THICKNESS]} />
       <meshStandardMaterial color="#5b6f8f" transparent opacity={opacity} depthWrite={false} />
     </mesh>
+  )
+}
+
+/**
+ * A CCTV camera fixed to its wall: wall plate, arm and body tilted down, facing `heading` (0 = right on the map,
+ * 90 = down). It is a solid model, so walls hide it from the far side. `scale` enlarges it on big floors.
+ */
+function CameraModel({ position, heading, colour, scale, onClick, title }: {
+  position: [number, number, number]; heading: number; colour: string; scale: number; onClick?: () => void; title: string
+}) {
+  const pointer = (on: boolean) => () => { if (onClick) document.body.style.cursor = on ? 'pointer' : '' }
+  return (
+    <group position={position} rotation={[0, (-heading * Math.PI) / 180, 0]} scale={scale}
+      onClick={onClick ? (e) => { e.stopPropagation(); onClick() } : undefined} onPointerOver={pointer(true)} onPointerOut={pointer(false)}
+      userData={{ title }}>
+      <mesh position={[0.015, 0, 0]}><boxGeometry args={[0.03, 0.18, 0.14]} /><meshStandardMaterial color="#1f2937" /></mesh>
+      <mesh position={[0.08, -0.01, 0]}><boxGeometry args={[0.12, 0.035, 0.035]} /><meshStandardMaterial color="#374151" /></mesh>
+      <group position={[0.14, -0.05, 0]} rotation={[0, 0, -0.3]}>
+        <mesh position={[0.15, 0, 0]}><boxGeometry args={[0.32, 0.11, 0.12]} /><meshStandardMaterial color={colour} /></mesh>
+        <mesh position={[0.32, 0, 0]} rotation={[0, 0, Math.PI / 2]}><cylinderGeometry args={[0.04, 0.045, 0.03, 20]} /><meshStandardMaterial color="#0b1220" /></mesh>
+        <mesh position={[0.17, 0.065, 0]}><boxGeometry args={[0.38, 0.015, 0.15]} /><meshStandardMaterial color={colour} /></mesh>
+      </group>
+    </group>
   )
 }
 
@@ -92,7 +114,8 @@ export function SpatialScene({ data, view, showDensity, cameraName, onCamera, to
   const W = plan.width, H = plan.height
   const at = placer(W, H)
   const size = Math.max(W, H * 1.9)
-  const iconHeight = ROOM_HEIGHT - 0.2
+  const iconHeight = ROOM_HEIGHT - 0.25
+  const camScale = Math.max(1.5, size / 15) // a real camera is ~30 cm: enlarged so it reads at floor scale
   const walls = useMemo(() => solidWalls(plan), [plan])
   const maxDensity = Math.max(1, ...(data?.density.map((d) => d.person_seconds) ?? [1]))
   // HTML labels wait until the canvas is set up: drei rebuilds a label made earlier, and the rebuilt one stays empty
@@ -132,23 +155,27 @@ export function SpatialScene({ data, view, showDensity, cameraName, onCamera, to
       ))}
       {data?.cameras.map((c) => c.coverage.length > 2 && <Coverage key={c.camera_id} points={c.coverage} W={W} H={H} at={at} />)}
       {/* one icon per camera: where you placed it, or where its calibration puts it */}
-      {ready && placeCameras(plan.cameras, data?.cameras ?? [], cameraName, [W, H]).map((c) => {
+      {/* each camera as a model on its wall (or where its calibration puts it), with its name above */}
+      {placeCameras(plan.cameras, data?.cameras ?? [], cameraName, [W, H]).map((c) => {
         const tone: CameraTone = toneOf?.(c.real) ?? 'live'
         const open = onCamera ? () => onCamera(c.real) : undefined
+        const r = (c.heading * Math.PI) / 180
+        const back = c.pinned ? WALL_THICKNESS / 2 : 0 // the plate sits on the wall's face, not inside it
+        const pos = at(c.x + Math.cos(r) * back, c.y + Math.sin(r) * back, iconHeight)
+        const title = `${c.label} · ${TONE_LABEL[tone].toLowerCase()}${open ? ' · click to open' : ''}`
         return (
-          <Html key={c.key} position={at(c.x, c.y, iconHeight)} center zIndexRange={LABEL_Z}>
-            <button type="button" onClick={open} disabled={!open}
-              title={c.real ? `${c.label} · ${TONE_LABEL[tone].toLowerCase()}${open ? ' · click to open' : ''}` : `${c.key} · planned position in the simulated terminal, not a real camera`}
-              style={{ all: 'unset', cursor: open ? 'pointer' : 'default', display: 'flex', flexDirection: 'column', alignItems: 'center', gap: 2 }}>
-              {c.real && (
-                <span style={{ color: tokens.text, fontSize: 11, fontFamily: tokens.fontMono, whiteSpace: 'nowrap', background: 'rgba(10,16,28,0.8)',
-                  border: `1px solid ${TONE_COLOUR[tone]}`, borderRadius: 4, padding: '1px 6px' }}>{c.label}{open ? ' ↗' : ''}</span>
-              )}
-              <span style={{ display: 'block', padding: 2, borderRadius: 6, background: c.real ? 'rgba(10,16,28,0.8)' : 'transparent', opacity: c.real ? 1 : 0.85 }}>
-                <CctvIcon tone={tone} size={c.real ? 22 : 18} />
-              </span>
-            </button>
-          </Html>
+          <group key={c.key}>
+            <CameraModel position={pos} heading={c.heading} colour={TONE_COLOUR[tone]} scale={camScale} onClick={open} title={title} />
+            {ready && (
+              <Html position={at(c.x + Math.cos(r) * 0.3 * camScale, c.y + Math.sin(r) * 0.3 * camScale, iconHeight + 0.3 * camScale)} center zIndexRange={LABEL_Z}>
+                <button type="button" onClick={open} disabled={!open} title={title}
+                  style={{ all: 'unset', cursor: open ? 'pointer' : 'default', color: tokens.text, fontSize: 11, fontFamily: tokens.fontMono, whiteSpace: 'nowrap',
+                    background: 'rgba(10,16,28,0.8)', border: `1px solid ${TONE_COLOUR[tone]}`, borderRadius: 4, padding: '1px 6px' }}>
+                  {c.label}{open ? ' ↗' : ''}
+                </button>
+              </Html>
+            )}
+          </group>
         )
       })}
       {showDensity && data?.density.map((d) => {

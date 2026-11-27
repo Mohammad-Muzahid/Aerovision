@@ -80,3 +80,9 @@ export function placeCameras(
   }
   return out
 }
+
+/** Map units to move an icon from its mount point so its back sits against the wall, on the side it faces. */
+export function offWall(heading: number, by: number): [number, number] {
+  const r = (heading * Math.PI) / 180
+  return [Math.cos(r) * by, Math.sin(r) * by]
+}

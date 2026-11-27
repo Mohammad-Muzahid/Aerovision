@@ -28,7 +28,7 @@ import {
 } from '../config/floorPlan'
 import { tokens } from '../theme/tokens'
 import { CctvGlyph } from './CctvIcon'
-import { cameraTone, TONE_COLOUR } from './cctv'
+import { cameraTone, offWall, TONE_COLOUR } from './cctv'
 import { DOOR_COLOUR, PlanShapes, WALL_COLOUR } from './FloorMapView'
 
 type Tool = 'select' | 'wall' | 'door' | 'camera'
@@ -304,8 +304,9 @@ export function FloorEditor({ saved, cameras, onSaved }: { saved: FloorLayout; c
           {draft.cameras.map((c) => {
             const tone = cameraTone(cameras.find((x) => x.id === c.camera_id))
             const selected = sel?.kind === 'camera' && sel.id === c.camera_id
+            const [ox, oy] = offWall(c.heading, 11) // against the wall, on the side it faces
             return (
-              <g key={c.camera_id} transform={`translate(${c.x * U} ${c.y * U})`}
+              <g key={c.camera_id} transform={`translate(${c.x * U + ox} ${c.y * U + oy})`}
                 onClick={tool === 'select' ? (e) => { e.stopPropagation(); setSel({ kind: 'camera', id: c.camera_id }) } : undefined}
                 style={{ cursor: tool === 'select' ? 'pointer' : undefined }}>
                 <path d="M0 0L34 -14A36 36 0 0 1 34 14Z" transform={`rotate(${c.heading})`} fill={TONE_COLOUR[tone]} fillOpacity={0.2} />

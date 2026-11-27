@@ -4,7 +4,7 @@ import type { Spatial } from '../api/types'
 import { type Door, type FloorPlan, roomAt } from '../config/floorPlan'
 import { tokens } from '../theme/tokens'
 import { CctvGlyph } from './CctvIcon'
-import { type CameraTone, placeCameras, TONE_COLOUR, TONE_LABEL } from './cctv'
+import { type CameraTone, offWall, placeCameras, TONE_COLOUR, TONE_LABEL } from './cctv'
 
 const ROOM_FILL = 'rgba(56, 189, 248, 0.05)'
 export const WALL_COLOUR = '#8aa0bf'
@@ -117,8 +117,9 @@ export function FloorMapView({ live, cameraName, onCamera, toneOf, plan }: {
         {placeCameras(plan.cameras, live?.cameras ?? [], (id) => cameraName?.(id) ?? id, [plan.width, plan.height]).map((c) => {
           const tone: CameraTone = toneOf?.(c.real) ?? 'live'
           const open = onCamera ? () => onCamera(c.real) : undefined
+          const [ox, oy] = c.pinned ? offWall(c.heading, 11 * k) : [0, 0] // a placed camera sits against its wall, not on it
           return (
-            <g key={c.key} transform={`translate(${c.x * U} ${c.y * U})`} onClick={open} style={{ cursor: open ? 'pointer' : 'default' }}
+            <g key={c.key} transform={`translate(${c.x * U + ox} ${c.y * U + oy})`} onClick={open} style={{ cursor: open ? 'pointer' : 'default' }}
               role={open ? 'link' : undefined} aria-label={open ? `Open ${c.label}` : undefined}>
               <title>{`${c.label} · ${TONE_LABEL[tone].toLowerCase()}${c.pinned ? '' : ' · position estimated from its calibration'}${open ? ' · click to open the camera' : ''}`}</title>
               <path d="M0 0L34 -14A36 36 0 0 1 34 14Z" transform={`rotate(${c.heading}) scale(${k})`} fill={TONE_COLOUR[tone]} fillOpacity={0.18} />

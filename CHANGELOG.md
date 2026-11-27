@@ -16,6 +16,7 @@ and the project uses [Semantic Versioning](https://semver.org/).
 - The 3D view builds every room side as a see-through wall (a side two rooms share is built once) along with the walls you drew, leaves an opening at each door with the wall continuing above it, and paints room names on the floor.
 
 ### Changed
+- A placed camera sits against its wall on the side it faces (2D maps), and in 3D it is a small camera model fixed to the wall (plate, arm, body tilted down, coloured by status) instead of a screen-facing icon, so walls hide it from behind. Its name floats just above it.
 - New logo and browser icon: an aircraft inside a camera tracking ring, in the original navy and sky blue.
 - Analytics: with only one hour (or day) of samples, the chart says so instead of "one every 0 s".
 - Analytics hides zones you have deleted (their history stays in the database); a "Show deleted zones" switch brings them back, labelled "(deleted)". `GET /analytics/history` now returns `current_zones`.

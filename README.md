@@ -32,6 +32,7 @@ copilot that answers questions from live data through tools, never by guessing.
 | 8 | Settings: detection, Re-ID, alerts, privacy and AI, changed live | **Done** |
 | 9 | Security: sign-in and roles, audit log, incidents, face pixelation, retention | **Done** |
 | 10 | Hardening: TLS, failure and recovery tests, backup and restore, CI workflow | **Done** |
+| 11 | Former design items: multi-view triangulation, Re-ID transition graph and two thresholds, vehicles, trolleys and wheelchairs (optional, zero-shot), edge-cloud split with mTLS, Kubernetes, Prometheus and Grafana | **Done** (cluster and Docker parts validated, not deployed) |
 
 The dashboard only shows real data. Anything a later phase delivers is labelled with that phase, never filled
 with invented numbers.

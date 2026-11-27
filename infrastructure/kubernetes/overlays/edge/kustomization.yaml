@@ -1,0 +1,39 @@
+# Edge node (for example a Jetson or GPU server next to the cameras): the API with cameras, detection,
+# tracking and zones, forwarding events to the site over mutual TLS. No database: history lives at the site.
+#   kubectl create secret generic aerovision-secrets -n aerovision --from-literal=AEROVISION_EDGE_TOKEN=...
+#   kubectl create secret generic aerovision-pki -n aerovision --from-file=ca.crt --from-file=node.crt --from-file=node.key
+#   kubectl apply -k infrastructure/kubernetes/overlays/edge
+# The image must be built for the GPU (CUDA / L4T base, TensorRT): see docs/gpu. This repository builds a CPU
+# image only; on NVIDIA hardware set AEROVISION_INFERENCE_BACKEND=tensorrt once that image exists.
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+images:
+  - name: ghcr.io/OWNER/aerovision-api
+    newName: ghcr.io/OWNER/aerovision-api-cuda
+    newTag: "1.0.1"
+patches:
+  - target: { kind: Deployment, name: api }
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/env
+        value:
+          - { name: AEROVISION_INFERENCE_BACKEND, value: auto }
+          - { name: AEROVISION_EDGE_SITE_URL, value: "https://site.example.internal:8443" }
+          - { name: AEROVISION_EDGE_NODE_ID, value: terminal-1 }
+          - { name: AEROVISION_EDGE_CA_FILE, value: /pki/ca.crt }
+          - { name: AEROVISION_EDGE_CLIENT_CERT, value: /pki/node.crt }
+          - { name: AEROVISION_EDGE_CLIENT_KEY, value: /pki/node.key }
+      - op: add
+        path: /spec/template/spec/containers/0/resources/limits/nvidia.com~1gpu
+        value: 1
+      - op: add
+        path: /spec/template/spec/nodeSelector
+        value: { nvidia.com/gpu.present: "true" }
+      - op: add
+        path: /spec/template/spec/containers/0/volumeMounts/-
+        value: { name: pki, mountPath: /pki, readOnly: true }
+      - op: add
+        path: /spec/template/spec/volumes/-
+        value: { name: pki, secret: { secretName: aerovision-pki, defaultMode: 0400 } }

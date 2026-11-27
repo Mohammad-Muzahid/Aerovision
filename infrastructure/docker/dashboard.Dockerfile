@@ -6,7 +6,8 @@ RUN npm ci
 COPY . .
 RUN npm run build
 
-FROM nginx:1.27-alpine
+# unprivileged variant: runs as uid 101 on port 8080 (Kubernetes "restricted" pod security)
+FROM nginxinc/nginx-unprivileged:1.27-alpine
 COPY --from=build /web/dist /usr/share/nginx/html
 COPY --from=build /web/nginx.conf /etc/nginx/conf.d/default.conf
-EXPOSE 80
+EXPOSE 8080

@@ -1,0 +1,18 @@
+# Scrapes the AeroVision API. /metrics needs AEROVISION_METRICS_TOKEN on the API and the same value in
+# secrets/metrics-token here (docker compose mounts data/metrics-token).
+global:
+  scrape_interval: 15s
+  evaluation_interval: 15s
+
+rule_files:
+  - rules.yml
+
+scrape_configs:
+  - job_name: aerovision-api
+    metrics_path: /metrics
+    authorization:
+      type: Bearer
+      credentials_file: /etc/prometheus/secrets/metrics-token
+    static_configs:
+      - targets: ["host.docker.internal:8000"]  # make dev on the Mac; in Kubernetes: api.aerovision:8000
+        labels: { role: site }

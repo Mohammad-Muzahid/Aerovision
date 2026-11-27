@@ -1,0 +1,12 @@
+# Edge nodes reach the site here. TLS is passed through to the API (not terminated by a load balancer or
+# ingress), because the API itself checks the client certificate against the site CA.
+apiVersion: v1
+kind: Service
+metadata:
+  name: api-edge
+  labels: { app.kubernetes.io/name: api }
+spec:
+  type: LoadBalancer
+  selector: { app.kubernetes.io/name: api }
+  ports:
+    - { name: edge-mtls, port: 8443, targetPort: 8443 }

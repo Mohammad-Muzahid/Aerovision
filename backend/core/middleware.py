@@ -92,6 +92,13 @@ async def access_control(request: Request, call_next: Callable[[Request], Awaita
             session = replace(session, role=live_role)
     request.state.session = session
     needed = required_role(request.method, request.url.path)
+    token = getattr(state, "metrics_token", "")
+    if needed is not None and token and request.url.path == "/metrics" and request.method == "GET":
+        import hmac  # noqa: PLC0415
+
+        given = request.headers.get("authorization", "").removeprefix("Bearer ").strip()
+        if hmac.compare_digest(given.encode(), token.encode()):
+            needed = None  # Prometheus scrape with the metrics token
     if needed is not None:
         if session is None:
             return JSONResponse({"detail": "Sign in first"}, status_code=401)

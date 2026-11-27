@@ -1,0 +1,67 @@
+# Alert rules on the platform's own metrics (backend/core/metrics.py). Thresholds are starting points:
+# tune them on measured behaviour, not guesses. Operational alerts (zone over capacity, camera offline) are
+# raised by the platform itself; these watch the platform.
+groups:
+  - name: aerovision
+    rules:
+      - alert: AeroVisionApiDown
+        expr: up{job="aerovision-api"} == 0
+        for: 1m
+        labels: { severity: critical }
+        annotations:
+          summary: "AeroVision API not answering /metrics on {{ $labels.instance }}"
+
+      - alert: AeroVisionCameraNotLive
+        expr: sum by (state) (aerovision_cameras{state=~"reconnecting|starting"}) > 0
+        for: 2m
+        labels: { severity: warning }
+        annotations:
+          summary: "{{ $value }} camera(s) {{ $labels.state }} for 2 minutes"
+
+      - alert: AeroVisionLowFrameRate
+        expr: aerovision_camera_processed_fps < 5
+        for: 5m
+        labels: { severity: warning }
+        annotations:
+          summary: "Camera {{ $labels.camera }} processes {{ $value | printf \"%.1f\" }} frames/s"
+
+      - alert: AeroVisionSlowApi
+        expr: |
+          histogram_quantile(0.95, sum by (le, route) (rate(aerovision_http_request_seconds_bucket{route!~".*/stream.*"}[5m]))) > 1
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "p95 latency of {{ $labels.route }} above 1 s"
+
+      - alert: AeroVisionCriticalAlertsOpen
+        expr: sum(aerovision_alerts_active{severity="critical"}) > 0
+        for: 15m
+        labels: { severity: warning }
+        annotations:
+          summary: "Critical platform alerts open for 15 minutes; check Incidents"
+
+      - alert: AeroVisionEdgeUplinkDown
+        expr: aerovision_edge_uplink_connected == 0
+        for: 2m
+        labels: { severity: warning }
+        annotations:
+          summary: "Edge node cannot reach the site; events are buffering"
+
+      - alert: AeroVisionEdgeBacklogGrowing
+        expr: aerovision_edge_uplink_backlog > 1000 and deriv(aerovision_edge_uplink_backlog[10m]) > 0
+        for: 10m
+        labels: { severity: warning }
+        annotations:
+          summary: "Edge backlog at {{ $value }} events and growing"
+
+      - alert: AeroVisionEdgeEventsDropped
+        expr: increase(aerovision_edge_uplink_dropped[15m]) > 0
+        labels: { severity: critical }
+        annotations:
+          summary: "Edge outbox full: events are being lost"
+
+      - alert: AeroVisionEdgeNodeSilent
+        expr: aerovision_edge_node_last_seen_seconds > 300
+        labels: { severity: warning }
+        annotations:
+          summary: "Edge node {{ $labels.node }} has sent nothing for {{ $value | humanizeDuration }}"

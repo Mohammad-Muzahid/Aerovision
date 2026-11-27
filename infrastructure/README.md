@@ -3,6 +3,7 @@
 | Folder | Contents |
 |---|---|
 | `docker/` | Dockerfiles (`api.Dockerfile`, `dashboard.Dockerfile`). Compose file is at the repository root |
-| `kubernetes/` | Manifests for the services (Phase 10) |
-| `monitoring/` | Prometheus scrape config, Grafana dashboards, alert rules (Phase 9) |
-| `ci-cd/` | Deployment pipelines and release notes. The CI workflow itself must live in `.github/workflows/` |
+| `kubernetes/` | Kustomize base and `site` / `edge` overlays, validated with kubeconform (see its README) |
+| `monitoring/` | Prometheus scrape config and 9 alert rules, Grafana dashboard (see its README) |
+| `ci-cd/` | How CI, release images and deployment fit together; the workflows live in `.github/workflows/` |
+| `nginx/` | TLS reverse proxy for a single-machine install |

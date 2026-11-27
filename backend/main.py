@@ -146,6 +146,7 @@ def create_app(settings: Settings | None = None, cameras: CameraManager | None =
     app.state.edge = edge_site
     app.state.uplink = uplink
     app.state.auth_enabled = settings.auth_enabled
+    app.state.metrics_token = settings.metrics_token
     app.state.users = UserStore(data_dir / "users.json")
     app.state.sessions = Sessions(data_dir / "secret.key", settings.session_secret)
     app.dependency_overrides[get_settings] = lambda: settings

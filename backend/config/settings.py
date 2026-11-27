@@ -69,6 +69,7 @@ class Settings(BaseSettings):
     )  # PostgreSQL rows older than this are deleted
     auth_enabled: bool = True  # sign-in and roles; only tests switch it off
     session_secret: str = ""  # empty: a random key in data/secret.key
+    metrics_token: str = ""  # lets Prometheus read /metrics with "Authorization: Bearer <token>", no sign-in
 
     # Cameras added from the dashboard are remembered in this file (git-ignored: URLs can hold passwords)
     camera_store: str = "data/cameras.json"

@@ -72,10 +72,34 @@ services:
   dashboard:
     profiles: [app]
     build: { context: frontend/dashboard, dockerfile: ../../infrastructure/docker/dashboard.Dockerfile }
-    ports: ["127.0.0.1:8080:80"]
+    ports: ["127.0.0.1:8080:8080"]
     depends_on: [api]
 
+  prometheus:
+    profiles: [monitoring]
+    image: prom/prometheus:v3.1.0
+    command: ["--config.file=/etc/prometheus/prometheus.yml", "--storage.tsdb.retention.time=15d"]
+    volumes:
+      - ./infrastructure/monitoring/prometheus:/etc/prometheus:ro
+      - ./data/metrics-token:/etc/prometheus/secrets/metrics-token:ro  # same value as AEROVISION_METRICS_TOKEN
+      - prometheus-data:/prometheus
+    ports: ["127.0.0.1:9090:9090"]
+    extra_hosts: ["host.docker.internal:host-gateway"]  # the API runs natively (make dev) on the Mac
+
+  grafana:
+    profiles: [monitoring]
+    image: grafana/grafana:11.4.0
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_ADMIN_PASSWORD:-}  # empty: Grafana's admin/admin, changed at first login
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+    volumes:
+      - ./infrastructure/monitoring/grafana/provisioning:/etc/grafana/provisioning:ro
+      - ./infrastructure/monitoring/grafana/dashboards:/var/lib/grafana/dashboards:ro
+    ports: ["127.0.0.1:3000:3000"]
+    depends_on: [prometheus]
+
 volumes:
+  prometheus-data:
   api-data:
   postgres-data:
   redis-data:

@@ -1,0 +1,44 @@
+# Site: dashboard, API (accepts edge nodes over mutual TLS), PostgreSQL, Redis.
+#   kubectl create secret generic aerovision-secrets -n aerovision --from-env-file=site.env   (see ../../README.md)
+#   kubectl create secret generic aerovision-pki -n aerovision --from-file=ca.crt --from-file=site.crt --from-file=site.key
+#   kubectl apply -k infrastructure/kubernetes/overlays/site
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+resources:
+  - ../../base
+  - dashboard.yaml
+  - postgres.yaml
+  - redis.yaml
+  - edge-ingress.yaml
+  - ingress.yaml
+images:
+  - name: ghcr.io/OWNER/aerovision-api
+    newName: ghcr.io/OWNER/aerovision-api
+    newTag: "1.0.1"
+patches:
+  - target: { kind: Deployment, name: api }
+    patch: |-
+      - op: add
+        path: /spec/template/spec/containers/0/env
+        value:
+          - { name: AEROVISION_INFERENCE_BACKEND, value: cpu }
+          - { name: AEROVISION_REDIS_URL, value: "redis://redis:6379/0" }
+          - { name: AEROVISION_EDGE_MTLS_PORT, value: "8443" }
+          - { name: AEROVISION_EDGE_MTLS_CERT, value: /pki/site.crt }
+          - { name: AEROVISION_EDGE_MTLS_KEY, value: /pki/site.key }
+          - { name: AEROVISION_EDGE_MTLS_CA, value: /pki/ca.crt }
+      - op: add
+        path: /spec/template/spec/containers/0/ports/-
+        value: { name: edge-mtls, containerPort: 8443 }
+      - op: add
+        path: /spec/template/spec/containers/0/volumeMounts/-
+        value: { name: pki, mountPath: /pki, readOnly: true }
+      - op: add
+        path: /spec/template/spec/volumes/-
+        value: { name: pki, secret: { secretName: aerovision-pki, defaultMode: 0400 } }
+  - target: { kind: NetworkPolicy, name: api }
+    patch: |-
+      - op: add
+        path: /spec/ingress/-
+        value:
+          ports: [{ protocol: TCP, port: 8443 }]  # edge nodes, from anywhere: the TLS handshake is the gate

@@ -227,3 +227,17 @@ def test_main_port_refuses_ingest_when_mtls_is_on(tmp_path: Path) -> None:
         headers={"Authorization": "Bearer secret-a"},
     )
     assert r.status_code == 403
+
+
+def test_metrics_token_and_platform_gauges(tmp_path: Path) -> None:
+    site, _ = site_app(tmp_path, metrics_token="scrape-me")  # noqa: S106  test value
+    with site:
+        assert site.get("/metrics").status_code == 401
+        assert site.get("/metrics", headers={"Authorization": "Bearer nope"}).status_code == 401
+        r = site.get("/metrics", headers={"Authorization": "Bearer scrape-me"})
+        assert r.status_code == 200
+        site.post("/api/v1/edge/ingest", json={"node": "gate-a", "events": [{"seq": 1, "event": alert(1)}]},
+                  headers={"Authorization": "Bearer secret-a"})  # fmt: skip
+        text = site.get("/metrics", headers={"Authorization": "Bearer scrape-me"}).text
+        assert "aerovision_http_requests_total" in text
+        assert 'aerovision_edge_node_last_seen_seconds{node="gate-a"}' in text

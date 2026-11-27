@@ -1,0 +1,10 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: aerovision-config
+data:
+  AEROVISION_ENVIRONMENT: production
+  AEROVISION_API_HOST: 0.0.0.0
+  AEROVISION_LOG_JSON: "true"
+  AEROVISION_CAMERA_STORE: /app/data/cameras.json
+  AEROVISION_TIMEZONE: Asia/Dubai

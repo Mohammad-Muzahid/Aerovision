@@ -32,5 +32,7 @@ def ready(
 
 
 @router.get("/metrics", include_in_schema=False)
-def metrics() -> Response:
-    return Response(generate_latest(), media_type=CONTENT_TYPE_LATEST)
+def metrics(request: Request) -> Response:
+    from backend.core.metrics import platform_metrics  # noqa: PLC0415
+
+    return Response(generate_latest() + platform_metrics(request.app.state), media_type=CONTENT_TYPE_LATEST)

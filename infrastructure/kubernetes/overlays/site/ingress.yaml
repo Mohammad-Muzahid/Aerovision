@@ -1,0 +1,22 @@
+# Operators reach the dashboard (and through it the API) over HTTPS. Needs an ingress controller (ingress-nginx)
+# and a certificate in the secret aerovision-tls (for example from cert-manager).
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: dashboard
+  annotations:
+    nginx.ingress.kubernetes.io/proxy-buffering: "off"  # live MJPEG video
+    nginx.ingress.kubernetes.io/proxy-read-timeout: "3600"
+    nginx.ingress.kubernetes.io/limit-rps: "20"
+spec:
+  ingressClassName: nginx
+  tls:
+    - hosts: [aerovision.example.internal]
+      secretName: aerovision-tls
+  rules:
+    - host: aerovision.example.internal
+      http:
+        paths:
+          - path: /
+            pathType: Prefix
+            backend: { service: { name: dashboard, port: { name: http } } }

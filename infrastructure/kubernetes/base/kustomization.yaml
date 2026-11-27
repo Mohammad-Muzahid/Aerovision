@@ -1,0 +1,12 @@
+# Shared pieces. Deploy an overlay, not this: kubectl apply -k infrastructure/kubernetes/overlays/site
+apiVersion: kustomize.config.k8s.io/v1beta1
+kind: Kustomization
+namespace: aerovision
+labels:
+  - pairs: { app.kubernetes.io/part-of: aerovision-3d }
+    includeSelectors: false
+resources:
+  - namespace.yaml
+  - config.yaml
+  - api.yaml
+  - network-policy.yaml

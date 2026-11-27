@@ -1,0 +1,8 @@
+node_modules/
+.venv/
+dist/
+models/
+data/
+*.lock
+package-lock.json
+frontend/dashboard/dist/

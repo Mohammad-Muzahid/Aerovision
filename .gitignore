@@ -58,3 +58,7 @@ data.before-restore-*/
 data/tls/
 data/pki/
 data/edge-outbox.db*
+
+# local dev tools
+.code-review-graph/
+.mcp.json

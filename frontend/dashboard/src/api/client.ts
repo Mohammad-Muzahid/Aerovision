@@ -1,5 +1,5 @@
 import type { FloorLayout } from '../config/floorPlan'
-import type { AuditEntry, Incident, Incidents, IncidentSeverity, IncidentStatus, SecurityOverview, UserRow, RuntimeValues, SettingsResponse, AiStatus, RoomScan, Brains, BrainSignIn, CopilotAnswer, VlmObservation, Alerts, Camera, CameraCreate, ComponentStatus, BenchRun, CalibrationOut, CurrentModel, GpuResponse, HardwareResponse, History, Pt, Reid, Spatial, HealthResponse, Occupancy, Zone, ZoneIn } from './types'
+import type { AuditEntry, Incident, Incidents, IncidentSeverity, IncidentStatus, SecurityOverview, UserRow, RuntimeValues, SettingsResponse, AiStatus, RoomScan, Brains, BrainSignIn, CopilotAnswer, VlmObservation, Alerts, Camera, CameraCreate, ComponentStatus, BenchRun, CalibrationOut, EdgeStatus, CurrentModel, GpuResponse, HardwareResponse, History, Pt, Reid, Spatial, HealthResponse, Occupancy, Zone, ZoneIn } from './types'
 
 const BASE = import.meta.env.VITE_API_BASE_URL ?? ''
 
@@ -94,6 +94,7 @@ export const api = {
     send<CalibrationOut>('PUT', `/api/v1/calibration/${cameraId}`, { image_points, floor_points }),
   deleteCalibration: (cameraId: string) => send<void>('DELETE', `/api/v1/calibration/${cameraId}`),
   reid: (s?: AbortSignal) => getJson<Reid>('/api/v1/reid', s),
+  edge: (s?: AbortSignal) => getJson<EdgeStatus>('/api/v1/edge', s),
   gpu: (s?: AbortSignal) => getJson<GpuResponse>('/api/v1/system/gpu', s),
   cameras: (s?: AbortSignal) => getJson<Camera[]>('/api/v1/cameras', s),
   addCamera: (body: CameraCreate) => send<Camera>('POST', '/api/v1/cameras', body),

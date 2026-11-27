@@ -195,10 +195,12 @@ class Sessions:
         return hmac.new(self._key, payload.encode(), hashlib.sha256).hexdigest()
 
 
-def required_role(method: str, path: str) -> Role | None:
+def required_role(method: str, path: str) -> Role | None:  # noqa: PLR0911
     """The minimum role for a request; None means public."""
     if path in {"/health", "/ready"} or path.startswith("/api/v1/auth/"):
         return None
+    if path == "/api/v1/edge/ingest" and method == "POST":
+        return None  # edge nodes: checked by node token (and mutual TLS) in the route, not by session
     if not path.startswith("/api/") and path != "/metrics":
         return None  # dashboard files (served separately in production)
     if method in {"GET", "HEAD", "OPTIONS"}:

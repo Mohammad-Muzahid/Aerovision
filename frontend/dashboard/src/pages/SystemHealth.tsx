@@ -1,5 +1,6 @@
 import Box from '@mui/material/Box'
 import { ComponentList } from '../components/ComponentList'
+import { EdgeLink } from '../components/EdgeLink'
 import { HardwareSummary } from '../components/HardwareSummary'
 import { KpiCard } from '../components/KpiCard'
 import { PageHeader } from '../components/PageHeader'
@@ -27,6 +28,7 @@ export function SystemHealth() {
       <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', lg: '1fr 1fr' } }}>
         <Panel title="Components" subtitle="GET /api/v1/system/status, every 10 s"><ComponentList showDetail /></Panel>
         <Panel title="Compute hardware" subtitle="GET /api/v1/system/hardware"><HardwareSummary /></Panel>
+        <Panel title="Edge link" subtitle="Events between edge nodes and the site · GET /api/v1/edge, every 5 s"><EdgeLink /></Panel>
       </Box>
     </>
   )

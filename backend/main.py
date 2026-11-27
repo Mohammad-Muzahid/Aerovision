@@ -21,10 +21,12 @@ from backend.security.audit import AuditLog
 from backend.security.auth import Sessions, UserStore
 from backend.services.ai import AiService
 from backend.services.cameras import CameraManager
+from backend.services.edge import EdgeSite, MtlsListener, parse_tokens
 from backend.services.incidents import IncidentStore
 from backend.services.monitor import Monitor
 from backend.services.runtime_settings import RuntimeSettings
 from streaming.events import EventBus
+from streaming.uplink import Uplink
 
 
 def create_app(settings: Settings | None = None, cameras: CameraManager | None = None) -> FastAPI:  # noqa: PLR0915
@@ -62,6 +64,39 @@ def create_app(settings: Settings | None = None, cameras: CameraManager | None =
         settings, monitor, manager, Path(settings.camera_store).with_name("settings.json")
     )
     runtime.copilot = copilot
+    edge_site = EdgeSite(
+        bus,
+        parse_tokens(settings.edge_tokens),
+        data_dir / "edge_nodes.json",
+        mtls=settings.edge_mtls_port > 0,
+    )
+    mtls_listener = (
+        MtlsListener(
+            edge_site,
+            settings.edge_mtls_host,
+            settings.edge_mtls_port,
+            settings.edge_mtls_cert,
+            settings.edge_mtls_key,
+            settings.edge_mtls_ca,
+        )
+        if settings.edge_mtls_port and edge_site.enabled
+        else None
+    )
+    uplink: Uplink | None = None
+    if settings.edge_site_url:
+        import socket  # noqa: PLC0415
+
+        uplink = Uplink(
+            settings.edge_site_url,
+            settings.edge_node_id or socket.gethostname().split(".")[0],
+            settings.edge_token,
+            Path(settings.edge_outbox) if settings.edge_outbox else data_dir / "edge-outbox.db",
+            max_rows=settings.edge_outbox_max,
+            ca_file=settings.edge_ca_file,
+            client_cert=settings.edge_client_cert,
+            client_key=settings.edge_client_key,
+        )
+        bus.subscribe(uplink.on_event)
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
@@ -77,7 +112,15 @@ def create_app(settings: Settings | None = None, cameras: CameraManager | None =
         monitor.start()
         if copilot is not None:
             copilot.start()
+        if uplink is not None:
+            uplink.start()
+        if mtls_listener is not None:
+            mtls_listener.start()
         yield
+        if mtls_listener is not None:
+            mtls_listener.stop()
+        if uplink is not None:
+            uplink.stop()
         monitor.stop()
         manager.shutdown()
         if history is not None:
@@ -100,6 +143,8 @@ def create_app(settings: Settings | None = None, cameras: CameraManager | None =
     app.state.runtime_settings = runtime
     app.state.audit = audit
     app.state.incidents = incidents
+    app.state.edge = edge_site
+    app.state.uplink = uplink
     app.state.auth_enabled = settings.auth_enabled
     app.state.users = UserStore(data_dir / "users.json")
     app.state.sessions = Sessions(data_dir / "secret.key", settings.session_secret)

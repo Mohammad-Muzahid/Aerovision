@@ -5,6 +5,7 @@ from backend.api.v1 import (
     analytics,
     auth,
     cameras,
+    edge,
     incidents,
     models,
     reid,
@@ -28,3 +29,4 @@ router.include_router(settings.router)
 router.include_router(auth.router)
 router.include_router(incidents.router)
 router.include_router(security.router)
+router.include_router(edge.router)

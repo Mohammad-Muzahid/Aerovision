@@ -85,6 +85,23 @@ class Settings(BaseSettings):
     redis_url: str = ""
     kafka_bootstrap_servers: str = ""
 
+    # Edge-cloud split. An edge node sets edge_site_url and forwards its events there; a site lists the nodes
+    # it accepts in edge_tokens ("node-a=token,node-b=token"; keep the tokens in Settings → Keys and secrets).
+    edge_site_url: str = ""  # e.g. https://site.example:8443
+    edge_node_id: str = ""  # empty: this machine's host name
+    edge_token: str = ""
+    edge_outbox: str = ""  # empty: edge-outbox.db next to the camera store
+    edge_outbox_max: int = Field(default=100_000, ge=100, le=10_000_000)
+    edge_ca_file: str = ""  # CA that signed the site's certificate (scripts/mtls.sh)
+    edge_client_cert: str = ""  # this node's client certificate and key, for mutual TLS
+    edge_client_key: str = ""
+    edge_tokens: str = ""
+    edge_mtls_port: int = Field(default=0, ge=0, le=65535)  # 0: ingest on the main port with a token only
+    edge_mtls_host: str = "0.0.0.0"  # noqa: S104  the edge listener is meant to be reachable from nodes
+    edge_mtls_cert: str = "data/pki/site.crt"
+    edge_mtls_key: str = "data/pki/site.key"
+    edge_mtls_ca: str = "data/pki/ca.crt"
+
 
 @lru_cache
 def get_settings() -> Settings:

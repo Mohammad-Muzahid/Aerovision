@@ -56,3 +56,5 @@ benchmarks/results/*
 backups/
 data.before-restore-*/
 data/tls/
+data/pki/
+data/edge-outbox.db*

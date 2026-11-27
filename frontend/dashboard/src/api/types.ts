@@ -180,6 +180,23 @@ export interface Reid {
   identities: Identity[]
 }
 
+export interface EdgeStatus {
+  role: 'edge' | 'site' | 'edge+site' | 'standalone'
+  site_mtls: boolean
+  uplink: {
+    site_url: string
+    node_id: string
+    connected: boolean
+    mtls: boolean
+    backlog: number
+    sent: number
+    dropped: number
+    last_success: string | null
+    last_error: string | null
+  } | null
+  nodes: { node: string; last_seq: number; events: number; rejected: number; last_seen: string | null; via_mtls: boolean }[]
+}
+
 export type Pt = [number, number]
 
 export interface CalibrationOut {

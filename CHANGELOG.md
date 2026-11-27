@@ -5,6 +5,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added (the items that were design only)
+- **Multi-view triangulation** (`cv/multiview/geometry.py`): each camera's pose (focal length, position, mount height) is recovered from its floor calibration; heads of the same Re-ID identity seen by 2+ calibrated cameras are triangulated (DLT, reprojection and height checks). Floor positions weight each camera by its calibration error, ignore a camera whose view cuts off the feet, and fall back to the triangulated head. 3D Spatial View shows each camera's estimated mount height and each person's height.
+- **Re-ID two thresholds and camera transition graph**: candidates between the candidate and link thresholds wait for 8 images before a decision; ambiguous matches start a new identity; a match the person could not have walked to in the time (gap between calibrated cameras at 3 m/s) is refused. Settings has the candidate threshold; Re-ID Intelligence shows walking times, waiting tracks and refusals.
+- **Vehicles** (COCO car, bus, truck) in the default model, and **trolleys and wheelchairs** with the optional YOLOE model (`make models-extended`), zero-shot and documented as unmeasured.
+- **Edge-cloud split**: an edge node forwards its events to a site through a disk-backed outbox that survives outages; the site deduplicates, keeps event times, and feeds history and incidents. **Mutual TLS** for that link with a private CA (`scripts/mtls.sh`). System Health → Edge link.
+
 ### Added (3D Spatial View: floor plan editor)
 - **A · Floor plan** replaces the simulated terminal and the single room size. Draw your own floor:
   - **Add room**: name, width and depth, placed against the right, left, front or back of another room and lined up with it. Rooms may share a wall but not overlap. A room on the left or behind moves the whole floor right or down, and saved calibrations move with it, so cameras keep mapping to the same spots.

@@ -140,6 +140,10 @@ class EventBus:
                 handler(event)
             except Exception:
                 log.exception("event handler failed", extra={"topic": topic})
+        self._send(topic, event)
+        return event
+
+    def _send(self, topic: str, event: Event) -> None:
         for t in self._transports:
             stats = self._stats[t.name]
             try:
@@ -153,7 +157,19 @@ class EventBus:
                     log.warning(
                         "event transport failed", extra={"transport": t.name, "error": stats.last_error}
                     )
-        return event
+
+    def ingest(self, event: Event) -> None:
+        """Delivers an event that was published elsewhere (an edge node) as it is: its time is kept."""
+        if event.get("topic") not in TOPICS:
+            raise ValueError(f"unknown topic {event.get('topic')}")
+        with self._lock:
+            self._recent.append(event)
+        for handler in self._handlers:
+            try:
+                handler(event)
+            except Exception:
+                log.exception("event handler failed", extra={"topic": event["topic"]})
+        self._send(event["topic"], event)
 
     def recent(self, topic: str | None = None, limit: int = 100) -> list[Event]:
         with self._lock:

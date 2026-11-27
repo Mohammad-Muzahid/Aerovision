@@ -18,7 +18,7 @@
 |---|---|
 | Camera stream stops (driver raises) | Camera goes to reconnecting, "offline" alert after the grace period, an incident opens; frames return, the alert clears and the incident timeline records it |
 | PostgreSQL unreachable while running | Events are dropped and counted, video and API keep running, status shows Database down; writes resume when it returns |
-| Local model server (Ollama) down | Copilot answers 503 with the fix (`ollama serve`); status shows AI Copilot down; the rest of the platform is unaffected |
+| Local model server (Ollama) down | The assistant answers 503 with the fix (`ollama serve`); status shows AI Assistant down; the rest of the platform is unaffected |
 | Damaged `cameras/zones/calibration/incidents.json` | Moved aside as `*.corrupt-<time>`, API starts empty, later saves do not overwrite the damaged originals |
 | Damaged `users.json` | API refuses to start with a clear message (fails closed: no new admin can be created) |
 | Redis or Kafka failing | Counted per transport; never blocks the pipeline (unit tests) |

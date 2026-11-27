@@ -51,7 +51,7 @@ def test_model_server_down_is_reported_and_answers_503(settings, cameras):
         r = c.post("/api/v1/ai/ask", json={"question": "Any alerts?"})
         assert r.status_code == 503 and "ollama serve" in r.json()["detail"]
         comps = {x["name"]: x for x in c.get("/api/v1/system/status").json()}
-        assert comps["AI Copilot"]["state"] == "down"
+        assert comps["AI Assistant"]["state"] == "down"
         assert c.get("/api/v1/cameras").status_code == 200  # the rest of the platform is unaffected
     assert isinstance(c.app.state.copilot.llm, OllamaClient)
 

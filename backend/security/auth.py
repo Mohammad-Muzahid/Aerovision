@@ -3,7 +3,7 @@
 - Users live in ``data/users.json`` (owner-only): username, role, scrypt password hash with a random salt.
   No user exists at first; the first person to open the dashboard *on this machine* creates the admin.
 - Roles: ``viewer`` (read only), ``operator`` (handles alerts and incidents, switches cameras, reviews VLM
-  findings, asks the copilot), ``admin`` (settings, users, adding/removing cameras, calibration).
+  findings, asks the assistant), ``admin`` (settings, users, adding/removing cameras, calibration).
 - Sessions: an HMAC-signed token in an HttpOnly, SameSite=Strict cookie, valid for ``SESSION_HOURS``.
   The signing key is ``data/secret.key`` (32 random bytes, owner-only), created on first start.
 - Failed sign-ins are rate limited per username and address.

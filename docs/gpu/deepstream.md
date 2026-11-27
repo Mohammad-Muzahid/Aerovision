@@ -13,7 +13,7 @@ RTSP sources ─► nvv4l2decoder (NVDEC) ─► nvstreammux (batch) ─► nvin
 
 - It replaces the Python ingestion → detection → tracking stages at the edge with one GPU pipeline.
 - It must publish the **same event schemas** as the Python pipeline (`streaming/kafka`), so analytics, incidents,
-  the copilot and the dashboard do not change.
+  the assistant and the dashboard do not change.
 - Pipeline definitions and custom parsers live in `video/gstreamer/`.
 
 ## What can be prepared on the Mac

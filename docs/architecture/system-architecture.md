@@ -20,7 +20,7 @@
 ├──────────────────────────────────────────────────────────────────────────┤
 │ API            FastAPI (backend/)  REST /api/v1 · /health /ready /metrics │
 ├──────────────────────────────────────────────────────────────────────────┤
-│ Intelligence   ai/  copilot (tools over platform data) · VLM · RAG        │
+│ Intelligence   ai/  assistant (tools over platform data) · VLM · RAG        │
 ├──────────────────────────────────────────────────────────────────────────┤
 │ Events         streaming/  Kafka topics with versioned schemas             │
 ├──────────────────────────────────────────────────────────────────────────┤

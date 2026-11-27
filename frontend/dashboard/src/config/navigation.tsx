@@ -44,7 +44,7 @@ export const NAVIGATION: NavSection[] = [
   { path: '/reid', label: 'Re-ID Intelligence', icon: FingerprintOutlined, group: 'Vision', phase: 'Live now',
     purpose: 'How do anonymised tracks move between cameras?',
     shows: ['Cross-camera journeys by anonymised ID', 'Similarity and confidence', 'Camera-to-camera travel times'] },
-  { path: '/copilot', label: 'AI Copilot', icon: ChatOutlined, group: 'Intelligence', phase: 'Live now',
+  { path: '/assistant', label: 'AI Assistant', icon: ChatOutlined, group: 'Intelligence', phase: 'Live now',
     purpose: 'Ask about operations in plain language; answers cite the data they used.',
     shows: ['Grounded answers from platform tools', 'Observed data kept apart from AI interpretation'] },
   { path: '/analytics', label: 'Analytics', icon: AnalyticsOutlined, group: 'Intelligence', phase: 'Live now',

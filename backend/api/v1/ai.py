@@ -1,4 +1,4 @@
-"""Operations copilot (questions answered from live data and runbooks) and VLM scene reviews."""
+"""Operations assistant (questions answered from live data and runbooks) and VLM scene reviews."""
 
 from dataclasses import asdict
 from typing import Any
@@ -53,7 +53,7 @@ def ai_status(request: Request, settings: Settings = Depends(get_settings)) -> d
     info = service.info()
     if (
         settings.ai_brain != "ollama"
-    ):  # the copilot answers through a subscription tool; Ollama keeps VLM and runbooks
+    ):  # the assistant answers through a subscription tool; Ollama keeps VLM and runbooks
         brain = BRAINS[settings.ai_brain]
         info |= {
             "provider": f"{brain.label} (your {brain.by} subscription)",

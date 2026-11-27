@@ -23,7 +23,7 @@ const BUILT: Record<string, React.ReactNode> = {
   '/spatial': <SpatialPage />,
   '/models': <ModelPerformance />,
   '/analytics': <Analytics />,
-  '/copilot': <CopilotPage />,
+  '/assistant': <CopilotPage />,
   '/settings': <SettingsPage />,
   '/incidents': <IncidentsPage />,
   '/security': <SecurityPage />,

@@ -4,7 +4,7 @@
 
 - Outputs support human operators. **No model output triggers a security action automatically**, however high its
   confidence score. A confidence score measures model certainty, not correctness.
-- The copilot states only what tools returned, separates *observed* from *interpreted*, and says when it does not know.
+- The assistant states only what tools returned, separates *observed* from *interpreted*, and says when it does not know.
 - VLM findings are created as *needs review*.
 
 ## Known limitations and risks

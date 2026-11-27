@@ -15,7 +15,7 @@
 AeroVision 3D processes several camera streams of a simulated airport and turns them into operational insight:
 people and baggage detection, multi-object tracking, cross-camera re-identification (anonymised), passenger
 flow and queue analytics, calibrated 3D positioning, incidents with root-cause analysis, and an AI operations
-copilot that answers questions from live data through tools, never by guessing.
+assistant that answers questions from live data through tools, never by guessing.
 
 ## Status
 
@@ -28,7 +28,7 @@ copilot that answers questions from live data through tools, never by guessing.
 | 4 | Calibration and 3D: ground-plane homography, live floor positions, 3D Spatial View | **Done** |
 | 5 | Inference: benchmarks (MPS, CPU, ONNX, Core ML, TensorRT interface), Model Performance | **Done** |
 | 6 | History and events: PostgreSQL, event bus (Redis Streams, Kafka), Analytics | **Done** |
-| 7 | AI: local copilot with tools, runbook RAG, VLM scene review (Ollama) | **Done** |
+| 7 | AI: local assistant with tools, runbook RAG, VLM scene review (Ollama) | **Done** |
 | 8 | Settings: detection, Re-ID, alerts, privacy and AI, changed live | **Done** |
 | 9 | Security: sign-in and roles, audit log, incidents, face pixelation, retention | **Done** |
 | 10 | Hardening: TLS, failure and recovery tests, backup and restore, CI workflow | **Done** |
@@ -53,7 +53,7 @@ All inference goes through one interface, `InferenceBackend` (`inference/base/ba
 ## Quick start
 
 Needs Python 3.12, [uv](https://docs.astral.sh/uv/) and Node.js 20+. Optional: PostgreSQL (history),
-Ollama (AI copilot), Redis or Kafka (event stream), Docker (containers).
+Ollama (AI assistant), Redis or Kafka (event stream), Docker (containers).
 
 ```bash
 make setup      # Python env (PyTorch, OpenCV), model weights, dashboard packages
@@ -76,7 +76,7 @@ make lint       # ruff, mypy, TypeScript and oxlint
 | `make docker-up` / `make docker-down` | Starts / stops PostgreSQL, Redis and Kafka (needs Docker) |
 | `make models` | Downloads YOLO26s and the OSNet Re-ID weights into `models/` |
 | `make db` | Creates the local PostgreSQL database and sets `AEROVISION_DATABASE_URL` in `.env` |
-| `make ai` | Pulls the local models for the copilot, runbook search and scene review (about 13 GB) |
+| `make ai` | Pulls the local models for the assistant, runbook search and scene review (about 13 GB) |
 | `make benchmark` | Measures every model and backend on this machine (`ARGS="--accuracy"` adds COCO128 AP) |
 | `make cert` | Self-signed TLS certificate for localhost; then `make backend HTTPS=1` |
 | `make backup` / `make restore` | Copies `data/` and the PostgreSQL history to `backups/<time>/`, and back |
@@ -121,7 +121,7 @@ one opens an incident that a person resolves with a root cause.
   people then appear on the terminal floor in 3D, with trails and a density grid.
 - **Analytics:** history from PostgreSQL: people per zone over days, busiest hours, alerts per day.
 - **Model Performance:** measured speed and accuracy per model and backend, and live per-camera timings.
-- **AI Copilot:** questions answered by a local model from live data and the runbooks, with sources; VLM scene
+- **AI Assistant:** questions answered by a local model from live data and the runbooks, with sources; VLM scene
   review whose findings an operator must confirm.
 - **Incidents, Settings, Security & Privacy:** lifecycle with root cause; live settings; checks, users,
   audit log and what data is kept where.
@@ -134,7 +134,7 @@ one opens an incident that a person resolves with a root cause.
 | `cv/` | Computer vision algorithms: `detection`, `tracking`, `reid`, `calibration`, `spatial`, `multiview` (3D geometry and triangulation), `analytics`, `common` |
 | `inference/` | Hardware abstraction: `base/` interface and device detection, `mps/`, `onnx/`, `tensorrt/`, `benchmark/` |
 | `video/` | Ingestion: `sources/` (files, webcam, synthetic), `rtsp/`, `gstreamer/` (NVIDIA/DeepStream), `pipelines/`, `metadata/` |
-| `ai/` | `agents/` copilot, `vlm/` scene understanding, `rag/`, `prompts/`, `tools/` the copilot's data tools |
+| `ai/` | `agents/` assistant, `vlm/` scene understanding, `rag/`, `prompts/`, `tools/` the assistant's data tools |
 | `streaming/` | Kafka event schemas, producers and consumers |
 | `services/` | Deployable service units (Dockerfile and entry point each), extracted in Phase 6 |
 | `frontend/dashboard/` | React + TypeScript + Vite + Material UI dashboard |

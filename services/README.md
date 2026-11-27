@@ -12,6 +12,6 @@ the wiring, not a copy of the logic.
 | `reid-service` | Cross-camera identity matching |
 | `analytics-service` | Density, queues, flow; raises threshold events |
 | `alert-service` | Incidents, lifecycle, notifications |
-| `ai-agent-service` | Copilot and VLM |
+| `ai-agent-service` | The assistant and VLM |
 
 Until Phase 6 everything runs in one process: splitting earlier would add network hops without benefit.

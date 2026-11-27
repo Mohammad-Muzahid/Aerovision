@@ -7,7 +7,7 @@ Every technical incident gets an RCA with three strictly separated sections:
 | Section | Contains | Source |
 |---|---|---|
 | **Observed** | Facts: events, metrics, probe results, timestamps | Platform data only |
-| **Inferred** | Likely cause and confidence, with reasoning | Rules, then the AI copilot (marked as AI) |
+| **Inferred** | Likely cause and confidence, with reasoning | Rules, then the AI assistant (marked as AI) |
 | **Recommended** | Actions in order, with escalation point | Runbook for the incident type |
 
 ## Example (format)

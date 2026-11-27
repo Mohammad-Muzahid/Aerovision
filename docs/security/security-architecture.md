@@ -26,5 +26,5 @@
 |---|---|
 | VIEWER | See dashboards |
 | ANALYST | + analytics, Re-ID journeys (anonymised), exports |
-| OPERATOR | + acknowledge and manage incidents, use the copilot |
+| OPERATOR | + acknowledge and manage incidents, use the assistant |
 | ADMIN | + cameras, zones, thresholds, users, retention settings |

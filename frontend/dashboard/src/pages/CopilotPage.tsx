@@ -105,11 +105,11 @@ export function CopilotPage() {
 
   return (
     <>
-      <PageHeader title="AI Copilot"
+      <PageHeader title="AI Assistant"
         purpose="Ask about operations in plain language. Answers use only live platform data and the runbooks, and show which." />
       {status.data && !ready && (
         <Alert severity={status.data.state === 'starting' ? 'info' : 'warning'} sx={{ mb: 2 }}>
-          {status.data.state === 'starting' ? 'The copilot is starting (checking models, indexing runbooks)…' : status.data.problem}
+          {status.data.state === 'starting' ? 'The assistant is starting (checking models, indexing runbooks)…' : status.data.problem}
         </Alert>
       )}
       <Box sx={{ display: 'grid', gap: 2, gridTemplateColumns: { xs: '1fr', lg: 'minmax(0, 3fr) minmax(320px, 2fr)' } }}>
@@ -125,7 +125,7 @@ export function CopilotPage() {
             {busy && <Box sx={{ display: 'flex', gap: 1, alignItems: 'center' }}><CircularProgress size={16} /><Typography variant="caption" color="text.secondary">Looking at the data…</Typography></Box>}
           </Box>
           <Box component="form" onSubmit={(e) => { e.preventDefault(); void ask(input) }} sx={{ display: 'flex', gap: 1 }}>
-            <TextField fullWidth size="small" placeholder={ready ? 'Ask a question…' : 'Waiting for the copilot…'} value={input}
+            <TextField fullWidth size="small" placeholder={ready ? 'Ask a question…' : 'Waiting for the assistant…'} value={input}
               onChange={(e) => setInput(e.target.value)} disabled={!ready || busy} slotProps={{ htmlInput: { maxLength: 2000, 'aria-label': 'Question' } }} />
             <Button type="submit" variant="contained" disabled={!ready || busy || !input.trim()} endIcon={<SendOutlined />}>Ask</Button>
           </Box>

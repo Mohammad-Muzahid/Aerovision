@@ -34,7 +34,7 @@ function Command({ text }: { text: string }) {
 }
 
 /**
- * Which AI brain the copilot thinks with: the local Ollama model, or Claude Code, OpenAI Codex or Gemini CLI
+ * Which AI brain the assistant thinks with: the local Ollama model, or Claude Code, OpenAI Codex or Gemini CLI
  * signed in with your own subscription. Signing in opens the provider's own page; AeroVision never sees a
  * password or token (the tool keeps its own login in a folder private to AeroVision).
  */
@@ -71,7 +71,7 @@ export function AiBrainPanel({ onChanged }: { onChanged: () => void }) {
   }
 
   return (
-    <Panel title="AI brain" subtitle="Which AI answers on the AI Copilot page. Connect a subscription you already have, or keep the free local model.">
+    <Panel title="AI brain" subtitle="Which AI answers on the AI Assistant page. Connect a subscription you already have, or keep the free local model.">
       {!active ? <Typography color="text.secondary">{data.error ?? 'Loading…'}</Typography> : (
         <Box sx={{ display: 'grid', gap: 2 }}>
           <TextField select size="small" label="Brain" value={active.id} disabled={busy || !isAdmin} onChange={(e) => void choose(e.target.value as BrainId)}
@@ -109,7 +109,7 @@ export function AiBrainPanel({ onChanged }: { onChanged: () => void }) {
 
             {!active.local && active.installed && active.signed_in === true && (
               <Box sx={{ display: 'flex', alignItems: 'center', gap: 1, mt: 1, flexWrap: 'wrap' }}>
-                <Typography variant="body2" sx={{ flex: 1 }}>Connected with your {active.by} account. The copilot answers with it now.</Typography>
+                <Typography variant="body2" sx={{ flex: 1 }}>Connected with your {active.by} account. The assistant answers with it now.</Typography>
                 <Button size="small" color="inherit" disabled={busy || !isAdmin}
                   onClick={() => window.confirm(`Disconnect ${active.label} from AeroVision? Your own use of ${active.label} elsewhere is not affected.`) && void run(() => api.brainSignOut(active.id))}>
                   Disconnect

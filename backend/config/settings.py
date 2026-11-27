@@ -54,7 +54,7 @@ class Settings(BaseSettings):
     reid_threshold_low: float = Field(default=0.45, ge=0.2, le=0.95)  # below this: always a new identity
     reid_ttl_seconds: float = Field(default=1800.0, ge=60.0, le=86400.0)  # forget identities after this
 
-    # AI copilot, RAG and VLM (Phase 7). Local models through Ollama: free, nothing leaves this machine.
+    # AI assistant, RAG and VLM (Phase 7). Local models through Ollama: free, nothing leaves this machine.
     ai_enabled: bool = True
     ollama_url: str = "http://127.0.0.1:11434"
     ai_chat_model: str = "qwen3:14b"
@@ -62,7 +62,7 @@ class Settings(BaseSettings):
     ai_vision_model: str = "qwen2.5vl:3b"
 
     # Privacy and security (Phase 9)
-    ai_brain: str = "ollama"  # copilot brain: ollama, or a CLI signed in with a subscription (Settings)
+    ai_brain: str = "ollama"  # assistant brain: ollama, or a CLI signed in with a subscription (Settings)
     privacy_blur: bool = True  # pixelate heads in the shown video and VLM stills
     history_retention_days: int = Field(
         default=30, ge=1, le=3650

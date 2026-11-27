@@ -17,7 +17,7 @@ import { tokens } from '../theme/tokens'
 
 const DETECTION: (keyof RuntimeValues)[] = ['model_weights', 'detection_image_size', 'detection_confidence', 'luggage_confidence']
 const FIXED_LABEL: Record<string, string> = {
-  inference_backend: 'Inference backend', max_cameras: 'Maximum cameras', reid_enabled: 'Re-ID', ai_enabled: 'AI copilot',
+  inference_backend: 'Inference backend', max_cameras: 'Maximum cameras', reid_enabled: 'Re-ID', ai_enabled: 'AI assistant',
   database: 'Database', redis: 'Redis', kafka: 'Kafka', environment: 'Environment',
 }
 
@@ -176,7 +176,7 @@ export function SettingsPage() {
           <Field label="Time zone" help="Used for busiest hours and alerts per day (IANA name)">
             <TextField size="small" fullWidth value={draft.timezone} onChange={(e) => set('timezone', e.target.value)} />
           </Field>
-          <Field label="Copilot model" help="Local Ollama chat model, used when the AI brain is Ollama">
+          <Field label="Assistant model" help="Local Ollama chat model, used when the AI brain is Ollama">
             <TextField size="small" fullWidth value={draft.ai_chat_model} onChange={(e) => set('ai_chat_model', e.target.value)} />
           </Field>
           <Field label="Vision model" help="Local Ollama vision model for scene review (always local)">

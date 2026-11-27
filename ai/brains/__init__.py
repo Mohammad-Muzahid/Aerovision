@@ -1,4 +1,4 @@
-"""The AI brain the copilot thinks with: the local Ollama model, or a command-line tool signed in with your
+"""The AI brain the assistant thinks with: the local Ollama model, or a command-line tool signed in with your
 own subscription (Claude Code, OpenAI Codex, Gemini CLI).
 
 Same approach as the Jarvis voice agent's AI Brain page:

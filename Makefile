@@ -63,7 +63,7 @@ dev: ## Run the API and the dashboard together (Ctrl+C stops both)
 	done
 	@trap 'kill 0' INT TERM; \
 	if command -v ollama >/dev/null && ! curl -s -m 1 http://127.0.0.1:11434/api/tags >/dev/null; then \
-	  echo "Starting Ollama for the AI copilot"; ollama serve >/dev/null 2>&1 & fi; \
+	  echo "Starting Ollama for the AI assistant"; ollama serve >/dev/null 2>&1 & fi; \
 	$(MAKE) --no-print-directory backend & \
 	$(MAKE) --no-print-directory frontend & \
 	wait

@@ -13,7 +13,7 @@ def component_statuses(
     state: Any = None,
 ) -> list[ComponentStatus]:
     """``cv_pipeline`` comes from the camera manager; ``state`` is ``app.state`` (history store, event bus,
-    AI copilot), checked live so a configured but unreachable component shows as down."""
+    AI assistant), checked live so a configured but unreachable component shows as down."""
 
     def checked(name: str, configured: str, problem: str | None, ok: str) -> ComponentStatus:
         if not configured:
@@ -51,7 +51,7 @@ def component_statuses(
             f"Kafka · {kafka[1].sent} events sent" if kafka else "",
         ),
         copilot.status() if copilot is not None else ComponentStatus(
-            name="AI Copilot", state=ComponentState.NOT_CONFIGURED, detail="Not started"
+            name="AI Assistant", state=ComponentState.NOT_CONFIGURED, detail="Not started"
         ),
     ]  # fmt: skip
 

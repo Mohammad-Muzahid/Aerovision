@@ -1,4 +1,4 @@
-"""Starts the AI features (copilot, runbook search, VLM) beside the API and reports their real state."""
+"""Starts the AI features (assistant, runbook search, VLM) beside the API and reports their real state."""
 
 from __future__ import annotations
 
@@ -41,7 +41,7 @@ class AiService:
             return
         try:
             self.rag.build()
-        except Exception as exc:  # copilot still answers from live tools without runbooks
+        except Exception as exc:  # the assistant still answers from live tools without runbooks
             self.problem = f"Runbook index failed: {type(exc).__name__}: {exc}"[:200]
             log.exception("rag build failed")
         self.state = "ready"
@@ -67,11 +67,11 @@ class AiService:
     def status(self) -> ComponentStatus:
         if self.state == "ready":
             return ComponentStatus(
-                name="AI Copilot", state=ComponentState.HEALTHY,
+                name="AI Assistant", state=ComponentState.HEALTHY,
                 detail=f"{self.llm.chat_model} via Ollama · {self.rag.size} runbook sections",
             )  # fmt: skip
         if self.state == "starting":
-            return ComponentStatus(name="AI Copilot", state=ComponentState.DEGRADED, detail="Starting")
+            return ComponentStatus(name="AI Assistant", state=ComponentState.DEGRADED, detail="Starting")
         return ComponentStatus(
-            name="AI Copilot", state=ComponentState.DOWN, detail=self.problem or "Unavailable"
+            name="AI Assistant", state=ComponentState.DOWN, detail=self.problem or "Unavailable"
         )

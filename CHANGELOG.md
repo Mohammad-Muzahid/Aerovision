@@ -5,6 +5,10 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Changed
+- The "AI Copilot" page is now "AI Assistant" (menu, page title, settings, status, docs); its address moves from `/copilot` to `/assistant`.
+- 3D Spatial View toggle reads "Floor plan" and "3D scan" (no A/B prefixes).
+
 ### Added (the items that were design only)
 - **Multi-view triangulation** (`cv/multiview/geometry.py`): each camera's pose (focal length, position, mount height) is recovered from its floor calibration; heads of the same Re-ID identity seen by 2+ calibrated cameras are triangulated (DLT, reprojection and height checks). Floor positions weight each camera by its calibration error, ignore a camera whose view cuts off the feet, and fall back to the triangulated head. 3D Spatial View shows each camera's estimated mount height and each person's height.
 - **Re-ID two thresholds and camera transition graph**: candidates between the candidate and link thresholds wait for 8 images before a decision; ambiguous matches start a new identity; a match the person could not have walked to in the time (gap between calibrated cameras at 3 m/s) is refused. Settings has the candidate threshold; Re-ID Intelligence shows walking times, waiting tracks and refusals.

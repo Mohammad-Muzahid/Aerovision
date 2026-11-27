@@ -49,7 +49,7 @@ def overview(request: Request, settings: Settings = Depends(get_settings)) -> di
             "Heads pixelated in the live view and VLM stills",
         ),
         ("History retention", history is None or settings.history_retention_days <= MAX_RETENTION_DAYS, kept),
-        ("Local AI only", True, "Copilot and VLM run on this machine; nothing is sent to a cloud model"),
+        ("Local AI only", True, "Assistant and VLM run on this machine; nothing is sent to a cloud model"),
         ("Bound to this machine", local, "API answers on localhost only (exposing it needs TLS in front)"),
         ("Encrypted transport (TLS)", tls, "Needed before exposing beyond this machine"),
     ]

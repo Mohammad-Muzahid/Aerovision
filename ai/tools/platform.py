@@ -1,6 +1,6 @@
-"""Typed, read-only tools over live platform data. The copilot can only state what these return.
+"""Typed, read-only tools over live platform data. The assistant can only state what these return.
 
-Each tool returns plain JSON-able data with an ``as_of`` time. None of them changes anything: the copilot
+Each tool returns plain JSON-able data with an ``as_of`` time. None of them changes anything: the assistant
 cannot switch cameras, edit zones or clear alerts.
 """
 

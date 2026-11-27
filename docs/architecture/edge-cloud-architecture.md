@@ -39,7 +39,7 @@ from edge cameras on the site's 3D view (calibrations stay on the node).
 | Tier | Runs | Hardware |
 |---|---|---|
 | **Edge** (near cameras) | Decode, detection, tracking; emits compact events, not video | NVIDIA Jetson or a GPU server per terminal area; Apple Silicon Mac in development |
-| **Site / cloud** | Re-ID across cameras, analytics, incidents, AI copilot, storage, dashboard | CPU services, optional GPU for VLM |
+| **Site / cloud** | Re-ID across cameras, analytics, incidents, AI assistant, storage, dashboard | CPU services, optional GPU for VLM |
 
 Why: video is heavy and sensitive; events are small and anonymised. Processing at the edge keeps raw video local,
 cuts bandwidth by orders of magnitude and keeps working through WAN outages (events are buffered and replayed).

@@ -1,16 +1,16 @@
 # AI architecture
 
-> Status: Phase 7 (v0.8.0) implements the copilot (`ai/agents/copilot.py`, read-only tools in
+> Status: Phase 7 (v0.8.0) implements the assistant (`ai/agents/copilot.py`, read-only tools in
 > `ai/tools/platform.py`), RAG over `docs/` (`ai/rag/index.py`) and VLM scene review (`ai/vlm/describe.py`),
 > all on local models through Ollama (qwen3:14b, nomic-embed-text, qwen2.5vl:3b). No cloud model is used;
 > a Claude provider would need the owner's approval because it costs money.
 
 ## Principles
 
-1. **Grounded, not generated.** The copilot answers only from tool results. If no tool can answer, it says so.
+1. **Grounded, not generated.** The assistant answers only from tool results. If no tool can answer, it says so.
 2. **Observed vs interpreted.** Every answer has two clearly separated parts: *Observed* (tool data with
    timestamps and sources) and *Interpretation* (the model's reasoning, marked as such).
-3. **Human in the loop.** Neither the copilot nor the VLM makes security decisions. They summarise and
+3. **Human in the loop.** Neither the assistant nor the VLM makes security decisions. They summarise and
    suggest; an operator decides.
 
 ## Components

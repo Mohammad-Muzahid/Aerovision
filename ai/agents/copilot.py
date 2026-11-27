@@ -23,6 +23,7 @@ from ai.tools.platform import TOOLS, PlatformContext
 
 log = logging.getLogger("aerovision.copilot")
 MAX_ROUNDS = 4
+MEMORY_TURNS = 20  # earlier messages of the conversation given to the model (the saved chat is its memory)
 PROMPT_VERSION = "copilot-v1"
 # read-only tools run up front for a subscription brain (it cannot call them itself)
 CONTEXT_TOOLS = (
@@ -74,7 +75,7 @@ class Copilot:
     def ask(self, question: str, history: list[dict[str, str]] | None = None) -> Answer:
         start = time.perf_counter()
         messages: list[dict[str, Any]] = [{"role": "system", "content": SYSTEM}]
-        for turn in (history or [])[-6:]:
+        for turn in (history or [])[-MEMORY_TURNS:]:
             if turn.get("role") in {"user", "assistant"} and turn.get("content"):
                 messages.append({"role": turn["role"], "content": turn["content"][:2000]})
         messages.append({"role": "user", "content": question[:2000]})
@@ -128,7 +129,7 @@ class Copilot:
                 citations.extend(_cite("search_runbooks", {}, hits))
         except Exception:
             log.warning("runbook search unavailable for subscription brain")
-        lines = [f"{t['role']}: {t['content'][:2000]}" for t in (history or [])[-6:]
+        lines = [f"{t['role']}: {t['content'][:2000]}" for t in (history or [])[-MEMORY_TURNS:]
                  if t.get("role") in {"user", "assistant"} and t.get("content")]  # fmt: skip
         prompt = (
             "Tool results (live AeroVision data, JSON):\n"

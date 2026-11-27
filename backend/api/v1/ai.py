@@ -13,6 +13,7 @@ from backend.api.v1.auth import _require_admin
 from backend.config.settings import Settings, get_settings
 from backend.services.ai import AiService
 from backend.services.cameras import CameraManager, CameraNotFoundError
+from backend.services.conversations import ConversationNotFoundError, ConversationStore
 
 router = APIRouter(prefix="/ai", tags=["ai"])
 
@@ -24,7 +25,13 @@ class Turn(BaseModel):
 
 class AskIn(BaseModel):
     question: str = Field(min_length=1, max_length=2000)
-    history: list[Turn] = Field(default_factory=list, max_length=12)
+    history: list[Turn] = Field(default_factory=list, max_length=20)  # used only without a saved conversation
+    conversation_id: str | None = Field(default=None, pattern="^[0-9a-f]{16}$")
+    save: bool = True  # False: answer without saving (the old, stateless behaviour)
+
+
+class RenameIn(BaseModel):
+    title: str = Field(min_length=1, max_length=80)
 
 
 class ReviewIn(BaseModel):
@@ -68,10 +75,68 @@ def ai_status(request: Request, settings: Settings = Depends(get_settings)) -> d
     return info
 
 
+def _store(request: Request) -> ConversationStore:
+    store: ConversationStore | None = getattr(request.app.state, "conversations", None)
+    if store is None:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, "Conversation history is not available")
+    return store
+
+
+def _owner(request: Request) -> str:
+    session = getattr(request.state, "session", None)
+    return session.username if session is not None else "local"
+
+
+def _not_found() -> HTTPException:
+    return HTTPException(status.HTTP_404_NOT_FOUND, "Conversation not found")
+
+
+@router.get("/conversations")
+def conversations(request: Request) -> list[dict[str, Any]]:
+    return [asdict(c) for c in _store(request).summaries(_owner(request))]
+
+
+@router.get("/conversations/{conversation_id}")
+def conversation(conversation_id: str, request: Request) -> dict[str, Any]:
+    store, owner = _store(request), _owner(request)
+    try:
+        msgs = store.messages(owner, conversation_id)
+    except ConversationNotFoundError:
+        raise _not_found() from None
+    return {"id": conversation_id, "messages": [asdict(m) for m in msgs]}
+
+
+@router.patch("/conversations/{conversation_id}")
+def rename_conversation(conversation_id: str, body: RenameIn, request: Request) -> dict[str, str]:
+    try:
+        _store(request).rename(_owner(request), conversation_id, body.title)
+    except ConversationNotFoundError:
+        raise _not_found() from None
+    return {"status": "renamed"}
+
+
+@router.delete("/conversations/{conversation_id}")
+def delete_conversation(conversation_id: str, request: Request) -> dict[str, str]:
+    try:
+        _store(request).delete(_owner(request), conversation_id)
+    except ConversationNotFoundError:
+        raise _not_found() from None
+    return {"status": "deleted"}
+
+
 @router.post("/ask")
 def ask(body: AskIn, request: Request, settings: Settings = Depends(get_settings)) -> dict[str, Any]:  # noqa: B008
     service = _ai(request)
-    history = [t.model_dump() for t in body.history]
+    store: ConversationStore | None = getattr(request.app.state, "conversations", None) if body.save else None
+    owner = _owner(request)
+    cid = body.conversation_id
+    if store is not None and cid is not None:
+        try:
+            history = store.memory(owner, cid)  # the saved chat is the assistant's memory
+        except ConversationNotFoundError:
+            raise _not_found() from None
+    else:
+        history = [t.model_dump() for t in body.history]
     try:
         if settings.ai_brain != "ollama":  # a subscription brain does not need the local model to be up
             answer = service.copilot.ask_subscription(settings.ai_brain, body.question, history)
@@ -80,7 +145,14 @@ def ask(body: AskIn, request: Request, settings: Settings = Depends(get_settings
             answer = service.copilot.ask(body.question, history)
     except LlmError as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc)) from None
-    return asdict(answer)
+    out = asdict(answer)
+    if store is not None:
+        if cid is None:
+            cid = store.start(owner, body.question)
+        store.add(owner, cid, "user", body.question)
+        store.add(owner, cid, "assistant", answer.answer, {k: v for k, v in out.items() if k != "answer"})
+        out["conversation_id"] = cid
+    return out
 
 
 @router.post("/vlm/{camera_id}")

@@ -304,7 +304,10 @@ export interface BrainSignIn { id: BrainId; state: 'starting' | 'open' | 'done' 
 export interface Brains { active: BrainId; brains: Brain[]; sign_in: BrainSignIn | null }
 
 export interface Citation { kind: 'tool' | 'runbook'; name: string; detail: string }
-export interface CopilotAnswer { answer: string; citations: Citation[]; model: string; seconds: number; rounds: number }
+export interface CopilotAnswer { answer: string; citations: Citation[]; model: string; seconds: number; rounds: number; conversation_id?: string }
+export interface ConversationSummary { id: string; title: string; created_at: string; updated_at: string; messages: number }
+export interface ConversationMessage { role: 'user' | 'assistant'; content: string; at: string; meta: Omit<CopilotAnswer, 'answer'> | null }
+export interface Conversation { id: string; messages: ConversationMessage[] }
 
 export interface VlmObservation {
   id: string

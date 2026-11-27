@@ -1,5 +1,5 @@
 import type { FloorLayout } from '../config/floorPlan'
-import type { AuditEntry, Incident, Incidents, IncidentSeverity, IncidentStatus, SecurityOverview, UserRow, RuntimeValues, SettingsResponse, AiStatus, RoomScan, Brains, BrainSignIn, CopilotAnswer, VlmObservation, Alerts, Camera, CameraCreate, ComponentStatus, BenchRun, CalibrationOut, EdgeStatus, CurrentModel, GpuResponse, HardwareResponse, History, Pt, Reid, Spatial, HealthResponse, Occupancy, Zone, ZoneIn } from './types'
+import type { AuditEntry, Incident, Incidents, IncidentSeverity, IncidentStatus, SecurityOverview, UserRow, RuntimeValues, SettingsResponse, AiStatus, RoomScan, Brains, BrainSignIn, CopilotAnswer, Conversation, ConversationSummary, VlmObservation, Alerts, Camera, CameraCreate, ComponentStatus, BenchRun, CalibrationOut, EdgeStatus, CurrentModel, GpuResponse, HardwareResponse, History, Pt, Reid, Spatial, HealthResponse, Occupancy, Zone, ZoneIn } from './types'
 
 const BASE = import.meta.env.VITE_API_BASE_URL ?? ''
 
@@ -59,8 +59,12 @@ export const api = {
   brainSignInCode: (code: string) => send<BrainSignIn>('POST', '/api/v1/ai/brains/sign-in/code', { code }),
   brainSignInCancel: () => send<{ state: string }>('POST', '/api/v1/ai/brains/sign-in/cancel'),
   brainSignOut: (id: string) => send<{ state: string }>('POST', `/api/v1/ai/brains/${encodeURIComponent(id)}/sign-out`),
-  ask: (question: string, history: { role: 'user' | 'assistant'; content: string }[]) =>
-    send<CopilotAnswer>('POST', '/api/v1/ai/ask', { question, history }),
+  ask: (question: string, conversationId: string | null) =>
+    send<CopilotAnswer>('POST', '/api/v1/ai/ask', { question, conversation_id: conversationId }),
+  conversations: (s?: AbortSignal) => getJson<ConversationSummary[]>('/api/v1/ai/conversations', s),
+  conversation: (id: string, s?: AbortSignal) => getJson<Conversation>(`/api/v1/ai/conversations/${id}`, s),
+  renameConversation: (id: string, title: string) => send<{ status: string }>('PATCH', `/api/v1/ai/conversations/${id}`, { title }),
+  deleteConversation: (id: string) => send<{ status: string }>('DELETE', `/api/v1/ai/conversations/${id}`),
   describe: (cameraId: string) => send<VlmObservation>('POST', `/api/v1/ai/vlm/${cameraId}`),
   observations: (s?: AbortSignal) => getJson<VlmObservation[]>('/api/v1/ai/vlm', s),
   review: (id: string, decision: 'confirmed' | 'dismissed') =>

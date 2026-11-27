@@ -5,7 +5,12 @@ and the project uses [Semantic Versioning](https://semver.org/).
 
 ## [Unreleased]
 
+### Added
+- AI Assistant conversations are saved (per user, `data/conversations.db`): a list beside the chat to reopen,
+  continue or delete them; a continued chat gives the assistant its last 20 messages as memory.
+
 ### Changed
+- AI Assistant answers no longer show source chips; only the model and time.
 - The "AI Copilot" page is now "AI Assistant" (menu, page title, settings, status, docs); its address moves from `/copilot` to `/assistant`.
 - 3D Spatial View toggle reads "Floor plan" and "3D scan" (no A/B prefixes).
 

@@ -21,6 +21,7 @@ from backend.security.audit import AuditLog
 from backend.security.auth import Sessions, UserStore
 from backend.services.ai import AiService
 from backend.services.cameras import CameraManager
+from backend.services.conversations import ConversationStore
 from backend.services.edge import EdgeSite, MtlsListener, parse_tokens
 from backend.services.incidents import IncidentStore
 from backend.services.monitor import Monitor
@@ -127,6 +128,8 @@ def create_app(settings: Settings | None = None, cameras: CameraManager | None =
             history.flush()
             history.stop()
         bus.close()
+        if app.state.conversations is not None:
+            app.state.conversations.close()
 
     app = FastAPI(
         title=settings.app_name,
@@ -140,6 +143,9 @@ def create_app(settings: Settings | None = None, cameras: CameraManager | None =
     app.state.history = history
     app.state.history_error = None
     app.state.copilot = copilot
+    app.state.conversations = (
+        ConversationStore(data_dir / "conversations.db") if copilot is not None else None
+    )
     app.state.runtime_settings = runtime
     app.state.audit = audit
     app.state.incidents = incidents

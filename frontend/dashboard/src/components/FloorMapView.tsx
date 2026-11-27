@@ -110,7 +110,7 @@ export function FloorMapView({ live, cameraName, onCamera, toneOf, plan }: {
           <g key={p.id}>
             {p.trail.length > 1 && <polyline points={poly(p.trail)} fill="none" stroke={tokens.accent} strokeOpacity={0.45} strokeWidth="2" />}
             <circle cx={p.x * U} cy={p.y * U} r="6" fill={tokens.accent} stroke={tokens.surface} strokeWidth="2">
-              <title>{`${p.id} · seen by ${p.cameras.map((c) => cameraName?.(c) ?? c).join(', ')}`}</title>
+              <title>{`${p.id} · seen by ${p.cameras.map((c) => cameraName?.(c) ?? c).join(', ')}${p.height_m != null ? ` · ${p.height_m.toFixed(2)} m tall` : ''}`}</title>
             </circle>
           </g>
         ))}

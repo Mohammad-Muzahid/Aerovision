@@ -71,9 +71,21 @@ def spatial(request: Request) -> SpatialOut:
         height=snap.height,
         cell=snap.cell,
         window_seconds=snap.window_seconds,
-        people=[FloorPersonOut(id=p.id, x=p.x, y=p.y, cameras=p.cameras, trail=p.trail) for p in snap.people],
+        people=[
+            FloorPersonOut(
+                id=p.id, x=p.x, y=p.y, cameras=p.cameras, trail=p.trail, height_m=p.height_m, method=p.method
+            )
+            for p in snap.people
+        ],
         cameras=[
-            FloorCameraOut(camera_id=c.camera_id, error_m=c.error_m, coverage=c.coverage)
+            FloorCameraOut(
+                camera_id=c.camera_id,
+                error_m=c.error_m,
+                coverage=c.coverage,
+                position=c.position,
+                hfov_deg=c.hfov_deg,
+                focal_estimated=c.focal_estimated,
+            )
             for c in snap.cameras
         ],
         density=[DensityCellOut(col=c, row=r, person_seconds=v) for c, r, v in snap.density],

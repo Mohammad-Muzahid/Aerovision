@@ -22,12 +22,17 @@ class FloorPersonOut(BaseModel):
     y: float
     cameras: list[str]
     trail: list[Point]
+    height_m: float | None = None  # triangulated from 2+ cameras
+    method: str = "single"  # single, fused or triangulated
 
 
 class FloorCameraOut(BaseModel):
     camera_id: str
     error_m: float
     coverage: list[Point]
+    position: tuple[float, float, float] | None = None  # camera position estimated from its calibration
+    hfov_deg: float | None = None
+    focal_estimated: bool = False
 
 
 class DensityCellOut(BaseModel):

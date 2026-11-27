@@ -191,8 +191,23 @@ export interface Spatial {
   height: number
   cell: number
   window_seconds: number
-  people: { id: string; x: number; y: number; cameras: string[]; trail: Pt[] }[]
-  cameras: { camera_id: string; error_m: number; coverage: Pt[] }[]
+  people: {
+    id: string
+    x: number
+    y: number
+    cameras: string[]
+    trail: Pt[]
+    height_m: number | null
+    method: 'single' | 'fused' | 'triangulated'
+  }[]
+  cameras: {
+    camera_id: string
+    error_m: number
+    coverage: Pt[]
+    position: [number, number, number] | null
+    hfov_deg: number | null
+    focal_estimated: boolean
+  }[]
   density: { col: number; row: number; person_seconds: number }[]
 }
 

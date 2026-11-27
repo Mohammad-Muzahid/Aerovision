@@ -1,8 +1,15 @@
 """Live floor positions of people, fused across calibrated cameras.
 
 Every processed frame, each calibrated camera reports its people; their foot points are mapped to the floor
-(metres). A person with a Re-ID identity ("P12") seen by two cameras becomes one dot at the mean of both
-estimates; without an identity each camera's track is its own dot. The service also keeps short trails and a
+(metres). A person with a Re-ID identity ("P12") seen by two or more cameras becomes one dot:
+
+- each camera's foot estimate is weighted by how well that camera is calibrated (1 / error²), and a camera
+  whose view cuts the person off at the bottom edge (feet hidden) gives no foot estimate;
+- the head (top centre of the box) is triangulated across the cameras (``cv.multiview.geometry``). When the
+  result is consistent (small reprojection error, a human height) the person's height is reported, and when
+  the foot estimates disagree by more than ``DISAGREE_METRES`` or none is usable, the head position is used.
+
+Without an identity each camera's track is its own dot. The service also keeps short trails and a
 density grid (person-seconds per cell over the last few minutes).
 
 Positions exist only in memory and only while people are in view (plus a short trail).
@@ -18,6 +25,7 @@ import numpy as np
 
 from cv.calibration.homography import Calibration, coverage
 from cv.detection.types import Detection
+from cv.multiview.geometry import CameraPose, pose_from_homography, triangulate
 
 FLOOR_SIZE = (6.0, 5.0)  # metres, until a floor plan is loaded (3D Spatial View: your rooms)
 FRESH_SECONDS = 1.5  # an observation older than this no longer places a person
@@ -28,6 +36,21 @@ LARGE_CELL_METRES = 2.0  # a floor larger than LARGE_FLOOR_METRES on a side: coa
 LARGE_FLOOR_METRES = 60.0
 DENSITY_WINDOW_SECONDS = 300.0
 DENSITY_STEP_SECONDS = 1.0
+EDGE_PIXELS = 4  # a box this close to the bottom edge hides the feet
+MIN_ERROR_M = 0.05  # floor on a calibration's error so one "perfect" camera cannot take all the weight
+DISAGREE_METRES = 1.5  # foot estimates further apart than this: trust the triangulated head instead
+MAX_REPROJECTION = 0.04  # of the image height: a larger head reprojection error means a bad match
+HEIGHT_RANGE = (0.8, 2.3)  # metres; a triangulated head outside this is rejected
+
+
+@dataclass(frozen=True)
+class _Sighting:
+    x: float  # foot on the floor, metres
+    y: float
+    feet_hidden: bool  # the box touches the bottom edge: x, y is only roughly right
+    t: float
+    head: tuple[float, float]  # pixels
+    size: tuple[int, int]
 
 
 @dataclass(frozen=True)
@@ -37,6 +60,8 @@ class FloorPerson:
     y: float
     cameras: list[str]
     trail: list[tuple[float, float]]
+    height_m: float | None = None  # triangulated from 2+ cameras, None otherwise
+    method: str = "single"  # "single", "fused" (weighted feet) or "triangulated" (head across cameras)
 
 
 @dataclass(frozen=True)
@@ -44,6 +69,9 @@ class FloorCamera:
     camera_id: str
     error_m: float
     coverage: list[tuple[float, float]]
+    position: tuple[float, float, float] | None = None  # estimated camera position and height, metres
+    hfov_deg: float | None = None
+    focal_estimated: bool = False
 
 
 @dataclass(frozen=True)
@@ -63,7 +91,8 @@ class FloorMap:
         self.size: tuple[float, float] = FLOOR_SIZE  # metres; the whole floor plan (all rooms)
         self.cell = CELL_METRES
         self._calibrations: dict[str, Calibration] = {}
-        self._seen: dict[str, dict[str, tuple[float, float, float]]] = defaultdict(dict)  # id → cam → x,y,t
+        self._seen: dict[str, dict[str, _Sighting]] = defaultdict(dict)  # id → camera → latest sighting
+        self._poses: dict[str, CameraPose] = {}
         self._trails: dict[str, deque[tuple[float, float, float]]] = defaultdict(lambda: deque(maxlen=64))
         self._density: deque[tuple[float, dict[tuple[int, int], int]]] = deque()
         self._last_density = 0.0
@@ -71,10 +100,12 @@ class FloorMap:
     def set_calibration(self, cal: Calibration) -> None:
         with self._lock:
             self._calibrations[cal.camera_id] = cal
+            self._poses.pop(cal.camera_id, None)
 
     def remove_calibration(self, camera_id: str) -> None:
         with self._lock:
             self._calibrations.pop(camera_id, None)
+            self._poses.pop(camera_id, None)
             for cams in self._seen.values():
                 cams.pop(camera_id, None)
 
@@ -104,24 +135,33 @@ class FloorMap:
         feet = np.array([[d.foot_point[0] / w, d.foot_point[1] / h] for d in people])
         floor = cal.to_floor(feet)
         with self._lock:
+            pose = self._poses.get(camera_id)
+            if pose is None or pose.size != size:
+                self._poses[camera_id] = pose_from_homography(
+                    camera_id, cal.homography, size, cal.floor_points
+                )
             for d, (x, y) in zip(people, floor, strict=True):
                 if np.isnan(x) or np.isnan(y):
                     continue
                 key = labels.get(d.track_id, f"{camera_id}:{d.track_id}")  # type: ignore[arg-type]
-                self._seen[key][camera_id] = (float(x), float(y), now)
+                hidden = d.box[3] >= h - EDGE_PIXELS
+                head = ((d.box[0] + d.box[2]) / 2, d.box[1])
+                self._seen[key][camera_id] = _Sighting(float(x), float(y), hidden, now, head, size)
 
     def snapshot(self, now: float) -> FloorSnapshot:
         with self._lock:
             people: list[FloorPerson] = []
             for key in list(self._seen):
-                fresh = {c: v for c, v in self._seen[key].items() if now - v[2] <= FRESH_SECONDS}
+                fresh = {c: v for c, v in self._seen[key].items() if now - v.t <= FRESH_SECONDS}
                 if not fresh:
-                    if all(now - v[2] > TRAIL_SECONDS for v in self._seen[key].values()):
+                    if all(now - v.t > TRAIL_SECONDS for v in self._seen[key].values()):
                         del self._seen[key]
                         self._trails.pop(key, None)
                     continue
-                x = float(np.mean([v[0] for v in fresh.values()]))
-                y = float(np.mean([v[1] for v in fresh.values()]))
+                placed = self._place(fresh)
+                if placed is None:
+                    continue
+                x, y, height, method = placed
                 trail = self._trails[key]
                 if not trail or now - trail[-1][2] >= TRAIL_STEP_SECONDS:
                     trail.append((x, y, now))
@@ -134,6 +174,8 @@ class FloorMap:
                         round(y, 2),
                         sorted(fresh),
                         [(round(a, 2), round(b, 2)) for a, b, _ in trail],
+                        None if height is None else round(height, 2),
+                        method,
                     )
                 )
             self._sample_density(people, now)
@@ -141,10 +183,25 @@ class FloorMap:
             for _, cells in self._density:
                 for cell, n in cells.items():
                     totals[cell] += n * DENSITY_STEP_SECONDS
-            cameras = [
-                FloorCamera(c.camera_id, c.error_m, [(round(a, 2), round(b, 2)) for a, b in coverage(c)])
-                for c in self._calibrations.values()
-            ]
+            cameras = []
+            for c in self._calibrations.values():
+                pose = self._poses.get(c.camera_id)
+                cameras.append(
+                    FloorCamera(
+                        c.camera_id,
+                        c.error_m,
+                        [(round(a, 2), round(b, 2)) for a, b in coverage(c)],
+                        None
+                        if pose is None
+                        else (
+                            round(pose.position[0], 2),
+                            round(pose.position[1], 2),
+                            round(pose.position[2], 2),
+                        ),
+                        None if pose is None else round(pose.hfov_deg, 1),
+                        False if pose is None else pose.focal_estimated,
+                    )
+                )
         return FloorSnapshot(
             self.size[0],
             self.size[1],
@@ -154,6 +211,46 @@ class FloorMap:
             sorted((cx, cy, v) for (cx, cy), v in totals.items()),
             DENSITY_WINDOW_SECONDS,
         )
+
+    def _place(self, fresh: dict[str, _Sighting]) -> tuple[float, float, float | None, str] | None:
+        """Floor position, height and method for one person from their fresh sightings (lock held)."""
+        # a camera that sees the feet beats one that cuts them off; with none, the rough estimates are used
+        feet = [(c, v) for c, v in fresh.items() if not v.feet_hidden] or list(fresh.items())
+        rough = all(v.feet_hidden for _, v in feet)
+        foot_xy: tuple[float, float] | None = None
+        spread = 0.0
+        if feet:
+            cals = self._calibrations
+            weights = np.array(
+                [1 / max(cals[c].error_m if c in cals else MIN_ERROR_M, MIN_ERROR_M) ** 2 for c, _ in feet]
+            )
+            pts = np.array([[v.x, v.y] for _, v in feet])
+            fx, fy = (weights[:, None] * pts).sum(axis=0) / weights.sum()
+            foot_xy = (float(fx), float(fy))
+            spread = (
+                float(np.max(np.linalg.norm(pts - pts.mean(axis=0), axis=1))) * 2 if len(feet) > 1 else 0.0
+            )
+        head = self._head(fresh)
+        if head is not None and (foot_xy is None or rough or spread > DISAGREE_METRES):
+            return head[0], head[1], head[2], "triangulated"
+        if foot_xy is None:
+            return None
+        method = "fused" if len(feet) > 1 else "single"
+        return foot_xy[0], foot_xy[1], None if head is None else head[2], method
+
+    def _head(self, fresh: dict[str, _Sighting]) -> tuple[float, float, float] | None:
+        cams = [c for c in fresh if c in self._poses and self._poses[c].size == fresh[c].size]
+        if len(cams) < 2:  # noqa: PLR2004
+            return None
+        tri = triangulate([self._poses[c] for c in cams], [fresh[c].head for c in cams])
+        if tri is None:
+            return None
+        if any(e > MAX_REPROJECTION * fresh[c].size[1] for e, c in zip(tri.errors_px, cams, strict=True)):
+            return None
+        x, y, z = tri.point
+        if not HEIGHT_RANGE[0] <= z <= HEIGHT_RANGE[1]:
+            return None
+        return x, y, z
 
     def set_size(self, size: tuple[float, float]) -> None:
         """The floor people are placed on (width, depth in metres: all rooms). Density restarts when its

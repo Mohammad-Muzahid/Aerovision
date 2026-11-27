@@ -90,6 +90,12 @@ function ScanPanel({ canRender }: { canRender: boolean }) {
   )
 }
 
+const METHOD: Record<string, string> = {
+  single: 'Placed by one camera from the feet',
+  fused: 'Feet from several cameras, weighted by calibration error',
+  triangulated: 'Head triangulated across cameras (feet hidden or cameras disagreed)',
+}
+
 export function SpatialPage() {
   const spatial = usePolling((s) => api.spatial(s), 1000)
   const [refresh, setRefresh] = useState(0)
@@ -164,6 +170,7 @@ export function SpatialPage() {
               <Box sx={{ display: 'grid', gap: 1.25 }}>
                 {cameras.map((c) => {
                   const cal = calFor(c.id)
+                  const pose = spatial.data?.cameras.find((x) => x.camera_id === c.id)
                   const live = c.stats?.state === 'live'
                   return (
                     <Box key={c.id} sx={{ display: 'flex', alignItems: 'center', gap: 1 }}>
@@ -175,6 +182,12 @@ export function SpatialPage() {
                         <Typography variant="caption" color="text.secondary">
                           {cal ? (cal.image_points.length > 4 ? `Calibrated · ${cal.image_points.length} points · error ${cal.error_m.toFixed(2)} m` : 'Calibrated · 4 points: no error check (a 5th point measures it)') : 'Not calibrated'}
                         </Typography>
+                        {pose?.position && (
+                          <Typography variant="caption" color="text.secondary" component="div"
+                            title="Worked out from the calibration points. If this is far from where the camera really hangs, redo the calibration.">
+                            Estimated mount height {pose.position[2].toFixed(1)} m · view {pose.hfov_deg?.toFixed(0)}°{pose.focal_estimated ? '' : ' (assumed)'}
+                          </Typography>
+                        )}
                       </Box>
                       <Button size="small" variant={cal ? 'text' : 'outlined'} disabled={!live} onClick={() => setEditing(c.id)}
                         title={live ? undefined : 'The camera must be live to take a still image'}>
@@ -198,13 +211,17 @@ export function SpatialPage() {
                   <Box key={p.id} sx={{ display: 'flex', gap: 1, fontFamily: tokens.fontMono, fontSize: 12 }}>
                     <Box sx={{ width: 64, fontWeight: 600 }}>{p.id.includes(':') ? 'track' : p.id}</Box>
                     <Box sx={{ flex: 1, color: tokens.textMuted }}>{p.x.toFixed(1)} m, {p.y.toFixed(1)} m</Box>
-                    <Box sx={{ color: tokens.textFaint }}>{p.cameras.length} cam</Box>
+                    <Box sx={{ color: tokens.textMuted }} title="Height triangulated from two or more cameras">
+                      {p.height_m != null ? `${p.height_m.toFixed(2)} m tall` : ''}
+                    </Box>
+                    <Box sx={{ color: tokens.textFaint }} title={METHOD[p.method]}>{p.cameras.length} cam</Box>
                   </Box>
                 ))}
               </Box>
             ) : (
               <Typography variant="caption" color="text.secondary">
-                People appear here when a calibrated camera sees them. Positions use the feet, so feet must be in view.
+                People appear here when a calibrated camera sees them. Positions use the feet; with two or more calibrated
+                cameras the head is triangulated too, which gives a height and a position when the feet are hidden.
               </Typography>
             )}
           </Panel>

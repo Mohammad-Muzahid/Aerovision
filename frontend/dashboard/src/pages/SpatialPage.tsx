@@ -119,8 +119,8 @@ export function SpatialPage() {
         purpose="Where people are on the floor, from calibrated cameras, or a 3D scan of what a camera sees. Positions are in metres."
         action={
           <ToggleButtonGroup size="small" exclusive value={mode} onChange={(_, v: Mode | null) => v && setMode(v)} aria-label="What to show">
-            <ToggleButton value="plan">A · Floor plan</ToggleButton>
-            <ToggleButton value="scan">B · 3D scan</ToggleButton>
+            <ToggleButton value="plan">Floor plan</ToggleButton>
+            <ToggleButton value="scan">3D scan</ToggleButton>
           </ToggleButtonGroup>
         } />
       {mode === 'scan' ? <ScanPanel canRender={canRender} /> : (

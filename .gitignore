@@ -63,3 +63,5 @@ data/edge-outbox.db*
 .code-review-graph/
 .mcp.json
 data/*.db-*
+data/audit.log
+data/rag_index.npz

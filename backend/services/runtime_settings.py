@@ -47,8 +47,8 @@ class RuntimeConfig(BaseModel):
     @field_validator("model_weights")
     @classmethod
     def _weights_exist(cls, v: str, info: ValidationInfo) -> str:
-        # the model already in use is kept even when its file is missing (a fresh install before `make models`),
-        # so other settings can still be changed; choosing a NEW model needs its file
+        # the model already in use is kept even when its file is missing (fresh install before
+        # `make models`), so other settings can still change; choosing a NEW model needs its file
         if info.context and v == info.context.get("current_weights"):
             return v
         if v not in available_models():
@@ -106,7 +106,9 @@ class RuntimeSettings:
     def update(self, changes: dict[str, Any]) -> tuple[RuntimeConfig, list[str]]:
         """Validates and applies ``changes``. Returns the new config and the names of fields that changed."""
         before = self.current().model_dump()
-        new = RuntimeConfig.model_validate({**before, **changes}, context={"current_weights": before["model_weights"]})
+        new = RuntimeConfig.model_validate(
+            {**before, **changes}, context={"current_weights": before["model_weights"]}
+        )
         changed = [k for k, v in new.model_dump().items() if before[k] != v]
         self._apply(new, restart=bool(DETECTION_FIELDS & set(changed)))
         self._save(new)

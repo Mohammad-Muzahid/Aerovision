@@ -18,7 +18,7 @@ from pathlib import Path
 from typing import Any, Literal
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, ValidationInfo, field_validator
 
 from backend.config.settings import Settings
 
@@ -46,7 +46,11 @@ class RuntimeConfig(BaseModel):
 
     @field_validator("model_weights")
     @classmethod
-    def _weights_exist(cls, v: str) -> str:
+    def _weights_exist(cls, v: str, info: ValidationInfo) -> str:
+        # the model already in use is kept even when its file is missing (a fresh install before `make models`),
+        # so other settings can still be changed; choosing a NEW model needs its file
+        if info.context and v == info.context.get("current_weights"):
+            return v
         if v not in available_models():
             raise ValueError(f"{v} is not in {MODELS_DIR} (run `make models` or download it first)")
         return v
@@ -94,14 +98,15 @@ class RuntimeSettings:
             if raw.get("floor_plan") == "room":  # older versions kept one room size here; it becomes Room 1
                 self._cameras.seed_layout(float(raw["room_width"]), float(raw["room_depth"]))
             saved = {**self.current().model_dump(), **raw}
-            self._apply(RuntimeConfig.model_validate(saved), restart=False)
+            keep = {"current_weights": self._settings.model_weights}
+            self._apply(RuntimeConfig.model_validate(saved, context=keep), restart=False)
         except (OSError, ValueError) as exc:
             log.error("saved settings ignored", extra={"path": str(self._store), "error": str(exc)})
 
     def update(self, changes: dict[str, Any]) -> tuple[RuntimeConfig, list[str]]:
         """Validates and applies ``changes``. Returns the new config and the names of fields that changed."""
         before = self.current().model_dump()
-        new = RuntimeConfig.model_validate({**before, **changes})
+        new = RuntimeConfig.model_validate({**before, **changes}, context={"current_weights": before["model_weights"]})
         changed = [k for k, v in new.model_dump().items() if before[k] != v]
         self._apply(new, restart=bool(DETECTION_FIELDS & set(changed)))
         self._save(new)

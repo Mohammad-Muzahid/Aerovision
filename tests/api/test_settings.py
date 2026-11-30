@@ -1,7 +1,11 @@
 import json
 
 
-def test_read_settings_shows_values_options_and_fixed(client, settings):
+def test_read_settings_shows_values_options_and_fixed(client, settings, monkeypatch):
+    # model files are not in git: list a fake one so the test does not depend on `make models`
+    from backend.api.v1 import settings as api
+
+    monkeypatch.setattr(api, "available_models", lambda: ["models/detection/yolo26s.pt"])
     body = client.get("/api/v1/settings").json()
     assert body["values"]["detection_confidence"] == settings.detection_confidence
     assert body["values"]["camera_offline_after"] == 10.0
@@ -49,3 +53,14 @@ def test_saved_settings_are_reapplied_on_start(settings, cameras, tmp_path):
     (tmp_path / "settings.json").write_text(json.dumps({"over_capacity_after": 42}))
     with TestClient(create_app(settings, cameras)) as c:
         assert c.get("/api/v1/settings").json()["values"]["over_capacity_after"] == 42
+
+
+def test_settings_change_without_the_model_file(client, monkeypatch):
+    """A fresh install has no model files yet: other settings still save, a missing NEW model is refused."""
+    from backend.services import runtime_settings
+
+    monkeypatch.setattr(runtime_settings, "available_models", lambda: [])
+    assert client.put("/api/v1/settings", json={"clear_after": 9}).status_code == 200
+    r = client.put("/api/v1/settings", json={"model_weights": "models/detection/other.pt"})
+    assert r.status_code == 422
+    assert "model_weights" in r.json()["detail"]

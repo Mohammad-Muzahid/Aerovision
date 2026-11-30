@@ -76,7 +76,7 @@ packages = ["backend", "inference", "cv", "video", "ai", "streaming"]
 plugins = ["pydantic.mypy"]
 
 [[tool.mypy.overrides]]
-module = ["torch", "torch.*", "cv2", "cv2.*", "ultralytics", "ultralytics.*", "onnxruntime", "confluent_kafka"]
+module = ["torch", "torch.*", "cv2", "cv2.*", "ultralytics", "ultralytics.*", "onnxruntime", "confluent_kafka", "transformers", "transformers.*"]
 ignore_missing_imports = true
 
 [tool.pytest.ini_options]

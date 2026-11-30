@@ -92,7 +92,7 @@ class DepthScanner:
                 raise DepthUnavailableError(
                     "The depth package is not installed. Run `uv sync --extra cv --extra depth`."
                 ) from None
-            self._processor = AutoImageProcessor.from_pretrained(str(self._weights))  # type: ignore[no-untyped-call]
+            self._processor = AutoImageProcessor.from_pretrained(str(self._weights))  # type: ignore[no-untyped-call,unused-ignore]
             self._model = AutoModelForDepthEstimation.from_pretrained(str(self._weights)).to(device).eval()
             log.info("depth model loaded", extra={"device": device})
 
